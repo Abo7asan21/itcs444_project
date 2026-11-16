@@ -1,0 +1,51 @@
+import 'package:flutter/material.dart';
+import 'core/theme/app_theme.dart';
+import 'screens/auth/login_screen.dart';
+import 'screens/customer/customer_dashboard.dart';
+import 'screens/owner/owner_dashboard.dart';
+import 'services/auth_service.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const RoastRadarApp());
+}
+
+/// Root application widget for RoastRadar Bahrain.
+class RoastRadarApp extends StatelessWidget {
+  const RoastRadarApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'RoastRadar Bahrain',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      home: const AuthGate(),
+    );
+  }
+}
+
+/// Dynamic Authentication Gate routing users based on role and login state.
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = AuthService();
+
+    return ListenableBuilder(
+      listenable: auth,
+      builder: (context, _) {
+        if (!auth.isAuthenticated) {
+          return const LoginScreen();
+        }
+
+        if (auth.isOwner) {
+          return const OwnerDashboard();
+        }
+
+        return const CustomerDashboard();
+      },
+    );
+  }
+}
