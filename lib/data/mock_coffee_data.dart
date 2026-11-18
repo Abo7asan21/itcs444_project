@@ -133,4 +133,92 @@ class MockCoffeeData {
     managedCafeName: 'Roast Craft Coffee Roasters',
     managedNeighborhood: 'Seef',
   );
+
+  // ---------------------------------------------------------------------------
+  // Cafe Lookup & Update Helpers
+  // ---------------------------------------------------------------------------
+  static CafeBranch? getCafeById(String id) {
+    try {
+      return mockCafes.firstWhere((c) => c.id == id);
+    } catch (_) {
+      return mockCafes.isNotEmpty ? mockCafes.first : null;
+    }
+  }
+
+  static void updateCafe(CafeBranch updated) {
+    final index = mockCafes.indexWhere((c) => c.id == updated.id);
+    if (index != -1) {
+      mockCafes[index] = updated;
+    } else {
+      mockCafes.add(updated);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Mock Active Coffee Passes & Table Bookings (for Owner Tab 2)
+  // ---------------------------------------------------------------------------
+  static final List<Map<String, dynamic>> mockTableBookings = [
+    {
+      'id': 'book_01',
+      'customerName': 'Salem Al-Haddad',
+      'partySize': 2,
+      'timeSlot': '10:30 AM - Today',
+      'tableArea': 'Booth near Power Outlets (Quiet Zone)',
+      'status': 'Confirmed',
+    },
+    {
+      'id': 'book_02',
+      'customerName': 'Fatima Al-Doseri',
+      'partySize': 4,
+      'timeSlot': '01:00 PM - Today',
+      'tableArea': 'Outdoor Patio (Block 338 Garden View)',
+      'status': 'Confirmed',
+    },
+    {
+      'id': 'book_03',
+      'customerName': 'Zaid Ebrahim',
+      'partySize': 1,
+      'timeSlot': '04:00 PM - Today',
+      'tableArea': 'High-top Bar Bench (Ultra Wi-Fi)',
+      'status': 'Seated',
+    },
+    {
+      'id': 'book_04',
+      'customerName': 'Reem Bu-Khammas',
+      'partySize': 3,
+      'timeSlot': '07:30 PM - Today',
+      'tableArea': 'Main Lounge',
+      'status': 'Pending',
+    },
+  ];
+
+  static final List<Map<String, dynamic>> mockCoffeePasses = [
+    {
+      'passId': 'PASS-2026-BH-01',
+      'customerName': 'Salem Al-Haddad',
+      'tier': 'Specialty V60 Explorer Pass',
+      'remainingCups': 8,
+      'totalCups': 10,
+      'expiryDate': 'Dec 15, 2026',
+      'badge': 'Active',
+    },
+    {
+      'passId': 'PASS-2026-BH-02',
+      'customerName': 'Dana Al-Ghatam',
+      'tier': 'Unlimited Morning Espresso Pass',
+      'remainingCups': 19,
+      'totalCups': 30,
+      'expiryDate': 'Nov 30, 2026',
+      'badge': 'Active',
+    },
+    {
+      'passId': 'PASS-2026-BH-03',
+      'customerName': 'Hasan Radhi',
+      'tier': 'Spanish Latte Connoisseur Card',
+      'remainingCups': 3,
+      'totalCups': 5,
+      'expiryDate': 'Dec 05, 2026',
+      'badge': 'Low Balance',
+    },
+  ];
 }

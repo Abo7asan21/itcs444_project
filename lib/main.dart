@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/auth/login_screen.dart';
-import 'screens/customer/customer_dashboard.dart';
-import 'screens/owner/owner_dashboard.dart';
+import 'screens/customer/customer_main_shell.dart';
+import 'screens/owner/owner_main_shell.dart';
 import 'services/auth_service.dart';
 
 void main() {
@@ -37,14 +37,14 @@ class AuthGate extends StatelessWidget {
       listenable: auth,
       builder: (context, _) {
         if (!auth.isAuthenticated) {
-          return const LoginScreen();
+          return const LoginScreen(key: ValueKey('login_screen'));
         }
 
         if (auth.isOwner) {
-          return const OwnerDashboard();
+          return const OwnerMainShell(key: ValueKey('owner_shell'));
         }
 
-        return const CustomerDashboard();
+        return const CustomerMainShell(key: ValueKey('customer_shell'));
       },
     );
   }

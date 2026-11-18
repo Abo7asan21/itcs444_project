@@ -1,20 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itcs444_project/main.dart';
 import 'package:itcs444_project/models/user_profile.dart';
 import 'package:itcs444_project/services/auth_service.dart';
 
-// 1x1 transparent PNG byte array for mock image HTTP responses
-final List<int> _kTransparentImageBytes = <int>[
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
-];
+// Valid 1x1 transparent PNG
+final Uint8List _kTransparentImageBytes = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+);
 
 class _TestHttpOverrides extends HttpOverrides {
   @override
@@ -105,7 +102,7 @@ void main() {
   });
 
   testWidgets('Renders LoginScreen with validated fields and 1-Tap Demo buttons', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.resetPhysicalSize);
 
@@ -119,8 +116,8 @@ void main() {
     expect(find.text('Quick Login as Cafe Owner (Noor)'), findsOneWidget);
   });
 
-  testWidgets('Quick login as Customer routes to Customer Dashboard', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
+  testWidgets('Quick login as Customer routes to Customer Navigation Shell with 3 tabs', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.resetPhysicalSize);
 
@@ -132,14 +129,39 @@ void main() {
     await tester.tap(customerButton);
     await tester.pumpAndSettle();
 
-    // Verify Customer Dashboard is active
-    expect(find.text('Coffee Explorer Portal'), findsOneWidget);
-    expect(find.text('Salem Al-Haddad'), findsOneWidget);
+    // Verify Tab 0 (Explore)
+    expect(find.text('Explore'), findsOneWidget);
+    expect(find.text('Compare'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Specialty Cafes in Bahrain'), findsOneWidget);
+
+    // Switch to Tab 1 (Compare)
+    await tester.tap(find.text('Compare'));
+    await tester.pumpAndSettle();
+    expect(find.text('RoastRadar Matrix'), findsOneWidget);
+    expect(find.text('Side-by-Side Specialty Cafe Comparison Tool'), findsOneWidget);
+
+    // Switch to Tab 2 (Profile)
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('COFFEE EXPLORER • BAHRAIN'), findsOneWidget);
+    expect(find.text('Coffee Taster Preferences'), findsOneWidget);
+    expect(find.text('Favorite Specialty Drinks'), findsOneWidget);
+
+    // Scroll and save profile changes
+    final saveButton = find.widgetWithText(ElevatedButton, 'Save Profile Changes');
+    await tester.scrollUntilVisible(
+      saveButton,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(saveButton);
+    await tester.pump();
+    expect(find.byType(SnackBar), findsOneWidget);
   });
 
-  testWidgets('Quick login as Owner routes to Cafe Owner Dashboard', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
+  testWidgets('Quick login as Owner routes to Cafe Owner Navigation Shell with 3 tabs', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.resetPhysicalSize);
 
@@ -151,14 +173,41 @@ void main() {
     await tester.tap(ownerButton);
     await tester.pumpAndSettle();
 
-    // Verify Owner Dashboard is active
-    expect(find.text('Cafe Owner & Barista Console'), findsOneWidget);
+    // Verify Tab 0 (Overview)
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Branch Setup'), findsOneWidget);
+    expect(find.text('Passes'), findsOneWidget);
     expect(find.text('BRANCH MANAGER'), findsOneWidget);
     expect(find.text('Today’s Branch Overview'), findsOneWidget);
+
+    // Switch to Tab 1 (Branch Setup)
+    await tester.tap(find.text('Branch Setup'));
+    await tester.pumpAndSettle();
+    expect(find.text('BRANCH SPECIFICATIONS'), findsOneWidget);
+    expect(find.text('Work & Study Amenities'), findsOneWidget);
+    expect(find.text('Live Menu Prices (BHD)'), findsOneWidget);
+
+    // Scroll and save branch specs
+    final saveBranchBtn = find.widgetWithText(ElevatedButton, 'Save Branch Specifications');
+    await tester.scrollUntilVisible(
+      saveBranchBtn,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(saveBranchBtn);
+    await tester.pump();
+    expect(find.byType(SnackBar), findsOneWidget);
+
+    // Switch to Tab 2 (Passes & Reservations)
+    await tester.tap(find.text('Passes'));
+    await tester.pumpAndSettle();
+    expect(find.text('PASSES & RESERVATIONS'), findsOneWidget);
+    expect(find.text('Today’s Table Reservations'), findsOneWidget);
+    expect(find.text('Active Member Coffee Passes'), findsOneWidget);
   });
 
-  testWidgets('Switch Role button dynamically toggles between Explorer and Owner', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
+  testWidgets('Switch Role button dynamically toggles between Explorer and Owner shells', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.resetPhysicalSize);
 
@@ -171,7 +220,7 @@ void main() {
     await tester.tap(customerButton);
     await tester.pumpAndSettle();
 
-    expect(find.text('Coffee Explorer Portal'), findsOneWidget);
+    expect(find.text('Explore'), findsOneWidget);
 
     // Tap switch role button
     final switchRoleIcon = find.byIcon(Icons.swap_horiz_rounded);
@@ -179,8 +228,9 @@ void main() {
     await tester.tap(switchRoleIcon);
     await tester.pumpAndSettle();
 
-    // Now in Owner Dashboard
-    expect(find.text('Cafe Owner & Barista Console'), findsOneWidget);
+    // Now in Owner Shell
+    expect(find.text('Branch Setup'), findsOneWidget);
+    expect(find.text('BRANCH MANAGER'), findsOneWidget);
 
     // Tap logout button
     final logoutIcon = find.byIcon(Icons.logout_rounded);

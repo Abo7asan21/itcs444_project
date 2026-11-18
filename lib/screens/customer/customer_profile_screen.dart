@@ -1,0 +1,491 @@
+import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
+import '../../services/auth_service.dart';
+
+class CustomerProfileScreen extends StatefulWidget {
+  const CustomerProfileScreen({super.key});
+
+  @override
+  State<CustomerProfileScreen> createState() => _CustomerProfileScreenState();
+}
+
+class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  late TextEditingController _nameController;
+  late TextEditingController _emailController;
+  late TextEditingController _phoneController;
+
+  late String _preferredRoast;
+  late String _preferredBrew;
+
+  final List<String> _roastOptions = ['Light Roast', 'Medium Roast', 'Dark Roast'];
+  final List<String> _brewOptions = [
+    'V60 Pour-over',
+    'Espresso',
+    'Spanish Latte',
+    'Aeropress',
+    'Cold Brew',
+  ];
+
+  // Pre-curated favorite drink gallery items
+  final List<Map<String, String>> _favoriteDrinks = const [
+    {
+      'title': 'Ethiopian Yirgacheffe V60',
+      'cafe': 'Roast Craft • Seef',
+      'notes': 'Floral & Bergamot notes',
+      'image': 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=400&q=80',
+    },
+    {
+      'title': 'Signature Spanish Latte',
+      'cafe': 'Black 22 • Saar',
+      'notes': 'Silky textured condensed milk',
+      'image': 'https://images.unsplash.com/photo-1541167760496-1628856ab772?auto=format&fit=crop&w=400&q=80',
+    },
+    {
+      'title': 'Double Cortado',
+      'cafe': 'The Dot • Adliya',
+      'notes': '1:1 ratio with Brazilian beans',
+      'image': 'https://images.unsplash.com/photo-1534778101976-62847782c213?auto=format&fit=crop&w=400&q=80',
+    },
+    {
+      'title': 'Nitro Cold Brew',
+      'cafe': 'Dose • Zallaq Springs',
+      'notes': 'Velvety crema, cold steeped',
+      'image': 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=400&q=80',
+    },
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final user = AuthService().currentUser;
+    _nameController = TextEditingController(text: user?.name ?? 'Salem Al-Haddad');
+    _emailController = TextEditingController(text: user?.email ?? 'salem@roastradar.bh');
+    _phoneController = TextEditingController(text: user?.phone ?? '39123456');
+
+    // Normalize roast if saved without 'Roast' suffix
+    final currentRoast = user?.preferredRoast ?? 'Light';
+    _preferredRoast = _roastOptions.firstWhere(
+      (r) => r.toLowerCase().startsWith(currentRoast.toLowerCase()),
+      orElse: () => 'Light Roast',
+    );
+
+    _preferredBrew = user?.preferredBrew ?? 'V60 Pour-over';
+    if (!_brewOptions.contains(_preferredBrew)) {
+      _preferredBrew = _brewOptions.first;
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  void _saveProfile() {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    final currentUser = AuthService().currentUser;
+    if (currentUser == null) return;
+
+    // Extract bare roast word (e.g. "Light" from "Light Roast")
+    final bareRoast = _preferredRoast.split(' ').first;
+
+    final updated = currentUser.copyWith(
+      name: _nameController.text.trim(),
+      email: _emailController.text.trim(),
+      phone: _phoneController.text.trim(),
+      preferredRoast: bareRoast,
+      preferredBrew: _preferredBrew,
+    );
+
+    AuthService().updateProfile(updated);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Row(
+          children: [
+            Icon(Icons.check_circle_rounded, color: Colors.white),
+            SizedBox(width: 8),
+            Text('Profile updated successfully!'),
+          ],
+        ),
+        backgroundColor: AppTheme.successGreen,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final user = AuthService().currentUser;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 80),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Header Card with Live Reflection
+          _buildLiveHeaderCard(context, user),
+          const SizedBox(height: 18),
+
+          // Favorite Drink / Cafe Photo Gallery
+          _buildPhotoGallery(context),
+          const SizedBox(height: 20),
+
+          // Editable Profile Details Form
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Personal Information',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.deepEspresso,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Full Name
+                    TextFormField(
+                      controller: _nameController,
+                      decoration: const InputDecoration(
+                        labelText: 'Full Name',
+                        prefixIcon: Icon(Icons.person_outline, color: AppTheme.primaryCaramel),
+                      ),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Full name cannot be empty';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Email Address
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                        labelText: 'Email Address',
+                        prefixIcon: Icon(Icons.email_outlined, color: AppTheme.primaryCaramel),
+                      ),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Email is required';
+                        }
+                        final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+');
+                        if (!regex.hasMatch(val.trim())) {
+                          return 'Enter a valid email address';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Bahrain Phone Number
+                    TextFormField(
+                      controller: _phoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'Bahrain Mobile Number',
+                        hintText: '8 digits, e.g. 39123456',
+                        prefixIcon: Icon(Icons.phone_outlined, color: AppTheme.primaryCaramel),
+                      ),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Phone number is required';
+                        }
+                        final regex = RegExp(r'^\d{8}$');
+                        if (!regex.hasMatch(val.trim())) {
+                          return 'Phone must be exactly 8 digits';
+                        }
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 22),
+                    const Divider(),
+                    const SizedBox(height: 12),
+
+                    // Coffee Taster Preferences Section
+                    Text(
+                      'Coffee Taster Preferences',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.deepEspresso,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Used to calculate taste match scores with Bahrain roasteries.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Preferred Roast
+                    Text(
+                      'Preferred Roast Level',
+                      style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _roastOptions.map((roast) {
+                        final isSelected = _preferredRoast == roast;
+                        return ChoiceChip(
+                          label: Text(roast),
+                          selected: isSelected,
+                          selectedColor: AppTheme.primaryCaramel,
+                          labelStyle: TextStyle(
+                            color: isSelected ? Colors.white : AppTheme.deepEspresso,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                          ),
+                          onSelected: (selected) {
+                            if (selected) {
+                              setState(() => _preferredRoast = roast);
+                            }
+                          },
+                        );
+                      }).toList(),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Preferred Brew Style
+                    Text(
+                      'Signature Brew Method',
+                      style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue: _preferredBrew,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.local_cafe_outlined, color: AppTheme.primaryCaramel),
+                      ),
+                      items: _brewOptions.map((brew) {
+                        return DropdownMenuItem(
+                          value: brew,
+                          child: Text(brew),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() => _preferredBrew = val);
+                        }
+                      },
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // Save Button
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        icon: const Icon(Icons.save_rounded),
+                        label: const Text('Save Profile Changes'),
+                        onPressed: _saveProfile,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveHeaderCard(BuildContext context, dynamic user) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.deepEspresso,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.deepEspresso.withValues(alpha: 0.15),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 30,
+            backgroundImage: NetworkImage(
+              user?.profileImageUrl ??
+                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+            ),
+            backgroundColor: AppTheme.primaryCaramel,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryCaramel,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'COFFEE EXPLORER • BAHRAIN',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  user?.name ?? 'Salem Al-Haddad',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${user?.preferredBrew ?? _preferredBrew} • ${user?.preferredRoast ?? _preferredRoast} Roast',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhotoGallery(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Favorite Specialty Drinks',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: AppTheme.deepEspresso,
+              ),
+            ),
+            Text(
+              '${_favoriteDrinks.length} Curated',
+              style: const TextStyle(
+                color: AppTheme.primaryCaramel,
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 140,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _favoriteDrinks.length,
+            separatorBuilder: (context, index) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final drink = _favoriteDrinks[index];
+              return Container(
+                width: 160,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.warmBorder),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.network(
+                            drink['image']!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (ctx, err, stack) => Container(
+                              color: AppTheme.accentFroth,
+                              child: const Icon(Icons.coffee, color: AppTheme.primaryCaramel),
+                            ),
+                          ),
+                          Positioned(
+                            top: 6,
+                            right: 6,
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.6),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.favorite, size: 12, color: Colors.redAccent),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            drink['title']!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.darkRoast,
+                            ),
+                          ),
+                          Text(
+                            drink['cafe']!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: AppTheme.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}

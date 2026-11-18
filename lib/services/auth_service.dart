@@ -87,6 +87,13 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Updates the current user's profile and informs listeners.
+  void updateProfile(UserProfile updatedProfile) {
+    _currentUser = updatedProfile;
+    _userStore[updatedProfile.email.trim().toLowerCase()] = updatedProfile;
+    notifyListeners();
+  }
+
   /// 1-Tap demo login as Customer
   Future<void> quickLoginAsCustomer() async {
     await Future.delayed(const Duration(milliseconds: 300));

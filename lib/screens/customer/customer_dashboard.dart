@@ -4,28 +4,13 @@ import '../../data/mock_coffee_data.dart';
 import '../../models/cafe_branch.dart';
 import '../../services/auth_service.dart';
 
-class CustomerDashboard extends StatefulWidget {
+/// Standalone Customer Dashboard (can be used directly or inside CustomerMainShell).
+class CustomerDashboard extends StatelessWidget {
   const CustomerDashboard({super.key});
-
-  @override
-  State<CustomerDashboard> createState() => _CustomerDashboardState();
-}
-
-class _CustomerDashboardState extends State<CustomerDashboard> {
-  String _selectedNeighborhood = 'All';
-  final List<String> _filterAreas = ['All', 'Seef', 'Adliya', 'Saar', 'Zallaq'];
 
   @override
   Widget build(BuildContext context) {
     final auth = AuthService();
-    final user = auth.currentUser ?? MockCoffeeData.sampleCustomer;
-    final theme = Theme.of(context);
-
-    final filteredCafes = _selectedNeighborhood == 'All'
-        ? MockCoffeeData.mockCafes
-        : MockCoffeeData.mockCafes
-            .where((c) => c.neighborhood.toLowerCase() == _selectedNeighborhood.toLowerCase())
-            .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -86,73 +71,101 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          children: [
-            // Explorer Profile Header Card
-            _buildProfileBanner(context, user),
-            const SizedBox(height: 18),
+      body: const SafeArea(
+        child: CustomerExploreView(),
+      ),
+    );
+  }
+}
 
-            // Neighborhood Filter Chips
-            SizedBox(
-              height: 40,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _filterAreas.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final area = _filterAreas[index];
-                  final isSelected = _selectedNeighborhood == area;
-                  return ChoiceChip(
-                    label: Text(area),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      if (selected) {
-                        setState(() => _selectedNeighborhood = area);
-                      }
-                    },
-                    selectedColor: AppTheme.primaryCaramel,
-                    labelStyle: TextStyle(
-                      color: isSelected ? Colors.white : AppTheme.deepEspresso,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    ),
-                  );
+/// The core explore feed with neighborhood chips and cafe cards.
+class CustomerExploreView extends StatefulWidget {
+  const CustomerExploreView({super.key});
+
+  @override
+  State<CustomerExploreView> createState() => _CustomerExploreViewState();
+}
+
+class _CustomerExploreViewState extends State<CustomerExploreView> {
+  String _selectedNeighborhood = 'All';
+  final List<String> _filterAreas = ['All', 'Seef', 'Adliya', 'Saar', 'Zallaq'];
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = AuthService();
+    final user = auth.currentUser ?? MockCoffeeData.sampleCustomer;
+    final theme = Theme.of(context);
+
+    final filteredCafes = _selectedNeighborhood == 'All'
+        ? MockCoffeeData.mockCafes
+        : MockCoffeeData.mockCafes
+            .where((c) => c.neighborhood.toLowerCase() == _selectedNeighborhood.toLowerCase())
+            .toList();
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      children: [
+        // Explorer Profile Header Card
+        _buildProfileBanner(context, user),
+        const SizedBox(height: 18),
+
+        // Neighborhood Filter Chips
+        SizedBox(
+          height: 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _filterAreas.length,
+            separatorBuilder: (context, index) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final area = _filterAreas[index];
+              final isSelected = _selectedNeighborhood == area;
+              return ChoiceChip(
+                label: Text(area),
+                selected: isSelected,
+                onSelected: (selected) {
+                  if (selected) {
+                    setState(() => _selectedNeighborhood = area);
+                  }
                 },
+                selectedColor: AppTheme.primaryCaramel,
+                labelStyle: TextStyle(
+                  color: isSelected ? Colors.white : AppTheme.deepEspresso,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Cafes Header
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                'Specialty Cafes in Bahrain',
+                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
-            const SizedBox(height: 16),
-
-            // Cafes Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    'Specialty Cafes in Bahrain',
-                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                Text(
-                  '${filteredCafes.length} Found',
-                  style: const TextStyle(
-                    color: AppTheme.primaryCaramel,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
+            Text(
+              '${filteredCafes.length} Found',
+              style: const TextStyle(
+                color: AppTheme.primaryCaramel,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
             ),
-            const SizedBox(height: 12),
-
-            // Cafe List
-            for (final cafe in filteredCafes) ...[
-              _buildCafeCard(context, cafe),
-              const SizedBox(height: 14),
-            ],
           ],
         ),
-      ),
+        const SizedBox(height: 12),
+
+        // Cafe List
+        for (final cafe in filteredCafes) ...[
+          _buildCafeCard(context, cafe),
+          const SizedBox(height: 14),
+        ],
+      ],
     );
   }
 
