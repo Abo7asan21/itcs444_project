@@ -3,6 +3,7 @@ import '../../core/theme/app_theme.dart';
 import '../../models/booking_and_pass_models.dart';
 import '../../services/booking_service.dart';
 import '../customer/table_booking_screen.dart';
+import 'barista_session_workflow.dart';
 import 'coffee_pass_crud_screen.dart';
 
 class OwnerPassesBookingsScreen extends StatefulWidget {
@@ -115,6 +116,14 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
               ),
 
               const SizedBox(height: 16),
+
+              // Barista Live Workflow & Session Pipeline (Milestone 3 Core Requirement)
+              BaristaSessionWorkflowView(
+                cafeId: widget.cafeId,
+                cafeName: widget.cafeName,
+              ),
+
+              const SizedBox(height: 20),
 
               // Filter Chips for Reservations
               Row(

@@ -4,6 +4,7 @@ import '../../services/auth_service.dart';
 import '../../services/comparison_service.dart';
 import 'cafe_comparison_screen.dart';
 import 'customer_dashboard.dart';
+import 'customer_passes_screen.dart';
 import 'customer_profile_screen.dart';
 
 class CustomerMainShell extends StatefulWidget {
@@ -89,6 +90,16 @@ class _CustomerMainShellState extends State<CustomerMainShell> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'My Coffee Passes & Cup Counter',
+            icon: const Icon(Icons.confirmation_number_outlined, color: AppTheme.primaryCaramel),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CustomerPassesScreen()),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'Switch to Owner Mode (Rubric Demo)',
             icon: const Icon(Icons.swap_horiz_rounded, color: AppTheme.primaryCaramel),

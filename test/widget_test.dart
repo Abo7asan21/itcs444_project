@@ -6,10 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itcs444_project/main.dart';
 import 'package:itcs444_project/models/user_profile.dart';
+import 'package:itcs444_project/screens/customer/customer_passes_screen.dart';
+import 'package:itcs444_project/screens/owner/barista_session_workflow.dart';
 import 'package:itcs444_project/screens/owner/coffee_pass_crud_screen.dart';
 import 'package:itcs444_project/services/auth_service.dart';
 import 'package:itcs444_project/services/booking_service.dart';
 import 'package:itcs444_project/services/comparison_service.dart';
+import 'package:itcs444_project/services/pass_lifecycle_service.dart';
 
 // Valid 1x1 transparent PNG
 final Uint8List _kTransparentImageBytes = base64Decode(
@@ -553,6 +556,11 @@ void main() {
     // Seat guest if any confirmed booking exists
     final seatGuestBtn = find.widgetWithText(ElevatedButton, 'Seat Guest');
     if (seatGuestBtn.evaluate().isNotEmpty) {
+      await tester.scrollUntilVisible(
+        seatGuestBtn.first,
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(seatGuestBtn.first);
       await tester.pumpAndSettle();
     }
@@ -630,5 +638,108 @@ void main() {
 
     // Verify deleted
     expect(find.text('Cold Brew Summer Bundle'), findsNothing);
+  });
+
+  testWidgets('Customer Coffee Pass: visual cup counter grid (8/10 cups), QR redemption code modal, and bundle browsing', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: CustomerPassesScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify screen title and active pass details
+    expect(find.text('Specialty Coffee Passes'), findsOneWidget);
+    expect(find.text('Specialty V60 Explorer Pass'), findsOneWidget);
+    expect(find.text('8 / 10 Cups Remaining'), findsOneWidget);
+    expect(find.text('Live Cup Counter Matrix'), findsOneWidget);
+    expect(find.text('Available'), findsOneWidget);
+    expect(find.text('Redeemed'), findsOneWidget);
+
+    // Tap "Redeem a Cup"
+    final redeemBtn = find.widgetWithText(ElevatedButton, 'Redeem a Cup');
+    await tester.tap(redeemBtn);
+    await tester.pumpAndSettle();
+
+    // Verify redemption modal with 4-digit code
+    expect(find.text('Redeem Cup'), findsOneWidget);
+    expect(find.text('REDEMPTION CODE'), findsOneWidget);
+    expect(find.text('RR-4921'), findsOneWidget);
+
+    // Tap "Send to Barista"
+    final sendToBaristaBtn = find.widgetWithText(ElevatedButton, 'Send to Barista');
+    await tester.tap(sendToBaristaBtn);
+    await tester.pumpAndSettle();
+
+    // Switch to Tab 2: Browse Pass Bundles
+    await tester.tap(find.text('Browse Pass Bundles'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bahrain Specialty Coffee Passes'), findsOneWidget);
+    expect(find.text('Subscribe & Activate Pass'), findsAtLeastNWidgets(1));
+  });
+
+  testWidgets('Barista Workflow & Proof Photo: advances status, attaches proof photo, and decrements pass counter', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final passService = PassLifecycleService();
+    final initialSalemPass = passService.getPassesForCustomer('Salem Al-Haddad').first;
+    final initialRemaining = initialSalemPass.remainingCups; // 8 cups
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: BaristaSessionWorkflowView(
+              cafeId: 'cafe_seef_01',
+              cafeName: 'Roast Craft Coffee Roasters',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify live barista queue header
+    expect(find.text('BARISTA WORKFLOW & STATUS PIPELINE'), findsOneWidget);
+    expect(find.text('Live Brewing & Serving Queue'), findsOneWidget);
+
+    // Find the scheduled session for Salem Al-Haddad
+    expect(find.text('Salem Al-Haddad'), findsAtLeastNWidgets(1));
+
+    // Tap "Start Brewing / Seating" to move to In Progress
+    final startBrewingBtn = find.widgetWithText(ElevatedButton, 'Start Brewing / Seating').first;
+    await tester.tap(startBrewingBtn);
+    await tester.pumpAndSettle();
+
+    // Verify button transitioned to "Complete & Proof Photo"
+    final completeBtn = find.widgetWithText(ElevatedButton, 'Complete & Proof Photo').first;
+    expect(completeBtn, findsOneWidget);
+
+    // Tap "Complete & Proof Photo"
+    await tester.tap(completeBtn);
+    await tester.pumpAndSettle();
+
+    // Verify proof photo completion dialog
+    expect(find.text('Proof of Serving Photo'), findsOneWidget);
+    expect(find.text('Select Proof Photo Preset'), findsOneWidget);
+
+    // Tap "Complete & Deduct Cup"
+    final markCompletedBtn = find.widgetWithText(ElevatedButton, 'Complete & Deduct Cup');
+    await tester.tap(markCompletedBtn);
+    await tester.pumpAndSettle();
+
+    // Verify session status updated
+    expect(find.text('Completed & Served'), findsAtLeastNWidgets(1));
+
+    // Verify Salem's pass counter was automatically decremented by 1!
+    final updatedSalemPass = passService.getPassesForCustomer('Salem Al-Haddad').first;
+    expect(updatedSalemPass.remainingCups, initialRemaining - 1);
   });
 }

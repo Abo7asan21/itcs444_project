@@ -3,6 +3,8 @@ import '../../core/theme/app_theme.dart';
 import '../../models/booking_and_pass_models.dart';
 import '../../services/auth_service.dart';
 import '../../services/booking_service.dart';
+import '../../services/pass_lifecycle_service.dart';
+import 'customer_passes_screen.dart';
 import 'table_booking_screen.dart';
 
 class CustomerProfileScreen extends StatefulWidget {
@@ -136,6 +138,10 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
         children: [
           // Header Card with Live Reflection
           _buildLiveHeaderCard(context, user),
+          const SizedBox(height: 18),
+
+          // Coffee Pass Wallet & Cup Counter Banner
+          _buildPassWalletBanner(context, user),
           const SizedBox(height: 18),
 
           // Favorite Drink / Cafe Photo Gallery
@@ -383,6 +389,86 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildPassWalletBanner(BuildContext context, dynamic user) {
+    final lifecycleService = PassLifecycleService();
+    final customerName = user?.name ?? 'Salem Al-Haddad';
+
+    return ListenableBuilder(
+      listenable: lifecycleService,
+      builder: (context, _) {
+        final passes = lifecycleService.getPassesForCustomer(customerName);
+        final totalRemaining = passes.fold<int>(0, (sum, p) => sum + p.remainingCups);
+
+        return Card(
+          elevation: 1.5,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: AppTheme.warmBorder),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CustomerPassesScreen()),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryCaramel.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.confirmation_number_rounded, color: AppTheme.primaryCaramel, size: 28),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'MY COFFEE PASSES & WALLET',
+                          style: TextStyle(
+                            color: AppTheme.primaryCaramel,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 10,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$totalRemaining Cups Available',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: AppTheme.deepEspresso,
+                          ),
+                        ),
+                        Text(
+                          passes.isNotEmpty
+                              ? '${passes.first.passTitle} • ${passes.first.remainingCups}/${passes.first.totalCups} left'
+                              : 'Tap to browse roastery pass bundles',
+                          style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textMuted),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
