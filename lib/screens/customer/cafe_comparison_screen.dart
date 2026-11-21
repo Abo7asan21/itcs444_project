@@ -1,0 +1,836 @@
+import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
+import '../../data/mock_coffee_data.dart';
+import '../../models/cafe_branch.dart';
+import '../../services/comparison_service.dart';
+
+/// Interactive Side-by-Side Cafe Comparison Screen supporting 2 or 3 cafes,
+/// lowest-price highlighting, preset switching, and saved comparison lists.
+class CafeComparisonScreen extends StatefulWidget {
+  const CafeComparisonScreen({super.key});
+
+  @override
+  State<CafeComparisonScreen> createState() => _CafeComparisonScreenState();
+}
+
+class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
+  final ComparisonService _service = ComparisonService();
+
+  void _showAddCafePicker() {
+    final allCafes = MockCoffeeData.mockCafes;
+    final selectedIds = _service.selectedCafeIds;
+    final availableCafes = allCafes.where((c) => !selectedIds.contains(c.id)).toList();
+
+    if (availableCafes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('All curated cafes are already in the comparison matrix!'),
+          backgroundColor: AppTheme.primaryCaramel,
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Add Cafe to Compare',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.deepEspresso),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const Divider(),
+                for (final cafe in availableCafes)
+                  ListTile(
+                    leading: CircleAvatar(
+                      backgroundImage: NetworkImage(cafe.primaryImageUrl),
+                      backgroundColor: AppTheme.primaryCaramel,
+                    ),
+                    title: Text(cafe.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    subtitle: Text('${cafe.neighborhood} • ★ ${cafe.rating}', style: const TextStyle(fontSize: 12)),
+                    trailing: const Icon(Icons.add_circle_outline, color: AppTheme.primaryCaramel),
+                    onTap: () {
+                      _service.addCafeToCompare(cafe.id);
+                      Navigator.pop(ctx);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showSaveComparisonDialog() {
+    final titleController = TextEditingController();
+    final suggestions = [
+      'Exam Study Spots',
+      'Weekend V60 Hangouts',
+      'Quiet Client Meeting Spots',
+      'Late Night Chill Spots',
+    ];
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (dialogCtx, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Row(
+                children: [
+                  Icon(Icons.bookmark_add_rounded, color: AppTheme.primaryCaramel),
+                  SizedBox(width: 8),
+                  Text('Save Comparison List'),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Give this comparison a memorable name to reopen it anytime:',
+                    style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: titleController,
+                    autofocus: true,
+                    decoration: const InputDecoration(
+                      labelText: 'List Title',
+                      hintText: 'e.g. Top Focus Spots in Seef',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Quick Suggestions:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: suggestions.map((s) {
+                      return InkWell(
+                        onTap: () {
+                          titleController.text = s;
+                          setDialogState(() {});
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppTheme.accentFroth,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppTheme.warmBorder),
+                          ),
+                          child: Text(s, style: const TextStyle(fontSize: 11, color: AppTheme.deepEspresso)),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    final title = titleController.text.trim().isEmpty
+                        ? 'My Saved Comparison'
+                        : titleController.text.trim();
+                    _service.saveCurrentComparison(title);
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Saved "$title" to your comparison lists!'),
+                        backgroundColor: AppTheme.successGreen,
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  },
+                  child: const Text('Save List'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showSavedListsSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return AnimatedBuilder(
+          animation: _service,
+          builder: (context, _) {
+            final saved = _service.savedLists;
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.bookmarks_rounded, color: AppTheme.primaryCaramel),
+                            const SizedBox(width: 8),
+                            Text(
+                              'My Saved Lists (${saved.length})',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.deepEspresso,
+                              ),
+                            ),
+                          ],
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                    const Divider(),
+                    if (saved.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 24),
+                        child: Center(
+                          child: Text(
+                            'No saved comparison lists yet.\nTap "Save Comparison" to bookmark your favorite pairs!',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
+                          ),
+                        ),
+                      )
+                    else
+                      for (final list in saved)
+                        Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        list.title,
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline, size: 18, color: AppTheme.alertRed),
+                                      onPressed: () => _service.deleteSavedList(list.id),
+                                    ),
+                                  ],
+                                ),
+                                if (list.description != null) ...[
+                                  Text(
+                                    list.description!,
+                                    style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                                  ),
+                                  const SizedBox(height: 6),
+                                ],
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      '${list.cafeIds.length} Cafes Compared',
+                                      style: const TextStyle(
+                                        color: AppTheme.primaryCaramel,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      onPressed: () {
+                                        _service.loadSavedList(list);
+                                        Navigator.pop(ctx);
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Loaded comparison: "${list.title}"'),
+                                            backgroundColor: AppTheme.primaryCaramel,
+                                            behavior: SnackBarBehavior.floating,
+                                          ),
+                                        );
+                                      },
+                                      child: const Text('Load Comparison', style: TextStyle(fontSize: 11)),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _service,
+      builder: (context, _) {
+        final cafes = _service.selectedCafes;
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.only(left: 16, right: 16, top: 14, bottom: 80),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Header Card
+              _buildTopHeaderCard(context),
+              const SizedBox(height: 14),
+
+              // Presets and Saved Lists bar
+              _buildPresetsRow(context),
+              const SizedBox(height: 14),
+
+              // Active Cafe Selection Chips
+              _buildActiveCafeSelectorChips(context, cafes),
+              const SizedBox(height: 16),
+
+              // Side-by-Side Comparison Matrix
+              if (cafes.length < 2)
+                const Center(
+                  child: Text('Please select at least 2 cafes to compare.'),
+                )
+              else
+                _buildComparisonMatrix(context, cafes),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTopHeaderCard(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.deepEspresso,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.deepEspresso.withValues(alpha: 0.15),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryCaramel,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.compare_arrows_rounded, color: Colors.white, size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  const Text(
+                    'RoastRadar Matrix',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Save This Comparison',
+                    icon: const Icon(Icons.bookmark_add_outlined, color: Colors.white),
+                    onPressed: _showSaveComparisonDialog,
+                  ),
+                  IconButton(
+                    tooltip: 'My Saved Lists',
+                    icon: const Icon(Icons.bookmarks_outlined, color: AppTheme.primaryCaramel),
+                    onPressed: _showSavedListsSheet,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Side-by-Side Specialty Cafe Comparison Tool',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Compare Wi-Fi tiers, power outlets, study noise levels, and drink prices in BHD.',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.75),
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPresetsRow(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          const Text('Presets: ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textMuted)),
+          const SizedBox(width: 6),
+          ActionChip(
+            label: const Text('Seef vs. Adliya'),
+            onPressed: () => _service.setComparisonPair(['cafe_seef_01', 'cafe_adliya_02']),
+          ),
+          const SizedBox(width: 6),
+          ActionChip(
+            label: const Text('Study Spots'),
+            onPressed: () => _service.setComparisonPair(['cafe_seef_01', 'cafe_saar_03']),
+          ),
+          const SizedBox(width: 6),
+          ActionChip(
+            label: const Text('All 3 Roasters'),
+            onPressed: () => _service.setComparisonPair(['cafe_seef_01', 'cafe_adliya_02', 'cafe_saar_03']),
+          ),
+          const SizedBox(width: 6),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.folder_special_outlined, size: 14),
+            label: const Text('My Saved Lists', style: TextStyle(fontSize: 11)),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+            ),
+            onPressed: _showSavedListsSheet,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveCafeSelectorChips(BuildContext context, List<CafeBranch> cafes) {
+    return Row(
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final cafe in cafes)
+                Chip(
+                  avatar: CircleAvatar(
+                    backgroundImage: NetworkImage(cafe.primaryImageUrl),
+                  ),
+                  label: Text(
+                    cafe.name.split(' ').first,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                  deleteIcon: cafes.length > 2 ? const Icon(Icons.close, size: 14) : null,
+                  onDeleted: cafes.length > 2 ? () => _service.removeCafeFromCompare(cafe.id) : null,
+                ),
+              if (cafes.length < 3)
+                ActionChip(
+                  avatar: const Icon(Icons.add, size: 16, color: AppTheme.primaryCaramel),
+                  label: const Text('Add Cafe', style: TextStyle(fontSize: 12, color: AppTheme.primaryCaramel)),
+                  onPressed: _showAddCafePicker,
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildComparisonMatrix(BuildContext context, List<CafeBranch> cafes) {
+    final theme = Theme.of(context);
+
+    // Calculate minimum prices across compared cafes for highlighting best value
+    final minSpanishPrice = cafes.map((c) => c.spanishLattePrice).reduce((a, b) => a < b ? a : b);
+    final minV60Price = cafes.map((c) => c.v60Price).reduce((a, b) => a < b ? a : b);
+    final minEspressoPrice = cafes.map((c) => c.espressoPrice).reduce((a, b) => a < b ? a : b);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ---------------------------------------------------------------------
+        // Category 1: Drink Pricing in BHD
+        // ---------------------------------------------------------------------
+        _buildCategoryCard(
+          theme: theme,
+          title: 'Drink Pricing in BHD',
+          icon: Icons.payments_outlined,
+          cafes: cafes,
+          rows: [
+            _MatrixRow(
+              label: 'Spanish Latte',
+              values: cafes.map((c) {
+                final isLowest = (c.spanishLattePrice - minSpanishPrice).abs() < 0.001;
+                return _CellData(
+                  text: c.formattedSpanishLatte,
+                  isBest: isLowest,
+                  badge: isLowest ? 'Best Value' : null,
+                );
+              }).toList(),
+            ),
+            _MatrixRow(
+              label: 'Specialty V60',
+              values: cafes.map((c) {
+                final isLowest = (c.v60Price - minV60Price).abs() < 0.001;
+                return _CellData(
+                  text: c.formattedV60,
+                  isBest: isLowest,
+                  badge: isLowest ? 'Best Value' : null,
+                );
+              }).toList(),
+            ),
+            _MatrixRow(
+              label: 'Espresso',
+              values: cafes.map((c) {
+                final isLowest = (c.espressoPrice - minEspressoPrice).abs() < 0.001;
+                return _CellData(
+                  text: c.formattedEspresso,
+                  isBest: isLowest,
+                  badge: isLowest ? 'Best Value' : null,
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 14),
+
+        // ---------------------------------------------------------------------
+        // Category 2: Work & Study Environment
+        // ---------------------------------------------------------------------
+        _buildCategoryCard(
+          theme: theme,
+          title: 'Work & Study Environment',
+          icon: Icons.laptop_chromebook_rounded,
+          cafes: cafes,
+          rows: [
+            _MatrixRow(
+              label: 'Wi-Fi Speed',
+              values: cafes.map((c) {
+                final isUltra = c.wifiSpeedTier.toLowerCase().contains('ultra');
+                return _CellData(
+                  text: c.wifiSpeedTier.split(' ').first,
+                  isBest: isUltra,
+                  badge: isUltra ? '150+ Mbps' : null,
+                );
+              }).toList(),
+            ),
+            _MatrixRow(
+              label: 'Power Outlets',
+              values: cafes.map((c) {
+                return _CellData(
+                  text: c.hasPowerOutlets ? 'Available' : 'Limited',
+                  isBest: c.hasPowerOutlets,
+                );
+              }).toList(),
+            ),
+            _MatrixRow(
+              label: 'Noise Level',
+              values: cafes.map((c) {
+                return _CellData(
+                  text: c.noiseLevel,
+                  isBest: c.noiseLevel == 'Quiet',
+                );
+              }).toList(),
+            ),
+            _MatrixRow(
+              label: 'Seating Capacity',
+              values: cafes.map((c) {
+                return _CellData(
+                  text: '${c.seatingCapacity} seats',
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 14),
+
+        // ---------------------------------------------------------------------
+        // Category 3: Convenience & Facilities
+        // ---------------------------------------------------------------------
+        _buildCategoryCard(
+          theme: theme,
+          title: 'Convenience & Facilities',
+          icon: Icons.store_mall_directory_outlined,
+          cafes: cafes,
+          rows: [
+            _MatrixRow(
+              label: 'Neighborhood',
+              values: cafes.map((c) => _CellData(text: c.neighborhood)).toList(),
+            ),
+            _MatrixRow(
+              label: 'Operating Hours',
+              values: cafes.map((c) => _CellData(text: c.openingHours)).toList(),
+            ),
+            _MatrixRow(
+              label: 'Parking',
+              values: cafes.map((c) {
+                return _CellData(
+                  text: c.hasParking ? 'Dedicated' : 'Street only',
+                  isBest: c.hasParking,
+                );
+              }).toList(),
+            ),
+            _MatrixRow(
+              label: 'Outdoor Seating',
+              values: cafes.map((c) {
+                return _CellData(
+                  text: c.hasOutdoorSeating ? 'Yes' : 'Indoor only',
+                  isBest: c.hasOutdoorSeating,
+                );
+              }).toList(),
+            ),
+            _MatrixRow(
+              label: 'Overall Rating',
+              values: cafes.map((c) {
+                return _CellData(
+                  text: '★ ${c.rating.toStringAsFixed(1)}',
+                  isBest: c.rating >= 4.8,
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 20),
+
+        // Save Comparison CTA Card
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppTheme.accentFroth,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppTheme.warmBorder),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.bookmark_added_rounded, color: AppTheme.primaryCaramel),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Love this comparison set?',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppTheme.deepEspresso),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Save it to your profile to review later or share with study partners.',
+                      style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              ElevatedButton(
+                onPressed: _showSaveComparisonDialog,
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  minimumSize: Size.zero,
+                ),
+                child: const Text('Save', style: TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategoryCard({
+    required ThemeData theme,
+    required String title,
+    required IconData icon,
+    required List<CafeBranch> cafes,
+    required List<_MatrixRow> rows,
+  }) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Category Title
+            Row(
+              children: [
+                Icon(icon, size: 18, color: AppTheme.primaryCaramel),
+                const SizedBox(width: 8),
+                Text(
+                  title,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.deepEspresso,
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 16),
+
+            // Cafe Header Names
+            Row(
+              children: [
+                const SizedBox(width: 100), // Metric label spacer
+                for (final cafe in cafes)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        cafe.name,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.deepEspresso,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            // Rows
+            for (final row in rows) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 100,
+                      child: Text(
+                        row.label,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.textMuted,
+                        ),
+                      ),
+                    ),
+                    for (int i = 0; i < row.values.length; i++) ...[
+                      Expanded(
+                        child: _buildCellWidget(row.values[i]),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const Divider(height: 8, color: Color(0xFFF0EAE1)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCellWidget(_CellData cell) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          cell.text,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: cell.isBest ? FontWeight.bold : FontWeight.w500,
+            color: cell.isBest ? AppTheme.primaryCaramel : AppTheme.darkRoast,
+          ),
+        ),
+        if (cell.badge != null) ...[
+          const SizedBox(height: 2),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              color: AppTheme.successGreen.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: AppTheme.successGreen.withValues(alpha: 0.4), width: 0.8),
+            ),
+            child: Text(
+              cell.badge!,
+              style: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.successGreen,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _MatrixRow {
+  final String label;
+  final List<_CellData> values;
+  const _MatrixRow({required this.label, required this.values});
+}
+
+class _CellData {
+  final String text;
+  final bool isBest;
+  final String? badge;
+  const _CellData({required this.text, this.isBest = false, this.badge});
+}

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
-import 'customer_compare_screen.dart';
+import '../../services/comparison_service.dart';
+import 'cafe_comparison_screen.dart';
 import 'customer_dashboard.dart';
 import 'customer_profile_screen.dart';
 
@@ -19,16 +20,32 @@ class CustomerMainShell extends StatefulWidget {
 
 class _CustomerMainShellState extends State<CustomerMainShell> {
   late int _currentIndex;
+  final ComparisonService _comparisonService = ComparisonService();
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    _comparisonService.addListener(_handleComparisonServiceUpdate);
+  }
+
+  @override
+  void dispose() {
+    _comparisonService.removeListener(_handleComparisonServiceUpdate);
+    super.dispose();
+  }
+
+  void _handleComparisonServiceUpdate() {
+    final requested = _comparisonService.requestedTabIndex;
+    if (requested != null && requested != _currentIndex && mounted) {
+      _comparisonService.consumeRequestedTabIndex();
+      setState(() => _currentIndex = requested);
+    }
   }
 
   final List<String> _tabTitles = [
     'Coffee Explorer Portal',
-    'Cafe Comparison Tool',
+    'Cafe Comparison Matrix',
     'Explorer Profile',
   ];
 
@@ -38,7 +55,7 @@ class _CustomerMainShellState extends State<CustomerMainShell> {
 
     final List<Widget> pages = [
       const CustomerExploreView(),
-      const CustomerCompareScreen(),
+      const CafeComparisonScreen(),
       const CustomerProfileScreen(),
     ];
 

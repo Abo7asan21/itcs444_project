@@ -3,6 +3,8 @@ import '../../core/theme/app_theme.dart';
 import '../../data/mock_coffee_data.dart';
 import '../../models/cafe_branch.dart';
 import '../../services/auth_service.dart';
+import '../../services/comparison_service.dart';
+import 'search_filter_sheet.dart';
 
 /// Standalone Customer Dashboard (can be used directly or inside CustomerMainShell).
 class CustomerDashboard extends StatelessWidget {
@@ -78,7 +80,8 @@ class CustomerDashboard extends StatelessWidget {
   }
 }
 
-/// The core explore feed with neighborhood chips and cafe cards.
+/// The core explore feed with search bar, multi-parameter filter sheet,
+/// neighborhood chips, and cafe comparison shortcuts.
 class CustomerExploreView extends StatefulWidget {
   const CustomerExploreView({super.key});
 
@@ -87,8 +90,21 @@ class CustomerExploreView extends StatefulWidget {
 }
 
 class _CustomerExploreViewState extends State<CustomerExploreView> {
-  String _selectedNeighborhood = 'All';
+  final ComparisonService _comparisonService = ComparisonService();
+  final TextEditingController _searchController = TextEditingController();
   final List<String> _filterAreas = ['All', 'Seef', 'Adliya', 'Saar', 'Zallaq'];
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.text = _comparisonService.filterCriteria.searchQuery;
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,76 +112,211 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
     final user = auth.currentUser ?? MockCoffeeData.sampleCustomer;
     final theme = Theme.of(context);
 
-    final filteredCafes = _selectedNeighborhood == 'All'
-        ? MockCoffeeData.mockCafes
-        : MockCoffeeData.mockCafes
-            .where((c) => c.neighborhood.toLowerCase() == _selectedNeighborhood.toLowerCase())
-            .toList();
+    return AnimatedBuilder(
+      animation: _comparisonService,
+      builder: (context, _) {
+        final criteria = _comparisonService.filterCriteria;
+        final filteredCafes = _comparisonService.applyFilters(MockCoffeeData.mockCafes);
+        final activeFiltersCount = criteria.activeRuleCount;
 
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      children: [
-        // Explorer Profile Header Card
-        _buildProfileBanner(context, user),
-        const SizedBox(height: 18),
+        return ListView(
+          padding: const EdgeInsets.only(left: 16, right: 16, top: 12, bottom: 80),
+          children: [
+            // Explorer Profile Header Card
+            _buildProfileBanner(context, user),
+            const SizedBox(height: 16),
 
-        // Neighborhood Filter Chips
-        SizedBox(
-          height: 40,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _filterAreas.length,
-            separatorBuilder: (context, index) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final area = _filterAreas[index];
-              final isSelected = _selectedNeighborhood == area;
-              return ChoiceChip(
-                label: Text(area),
-                selected: isSelected,
-                onSelected: (selected) {
-                  if (selected) {
-                    setState(() => _selectedNeighborhood = area);
-                  }
-                },
-                selectedColor: AppTheme.primaryCaramel,
-                labelStyle: TextStyle(
-                  color: isSelected ? Colors.white : AppTheme.deepEspresso,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            // Smart Search & Filter Row
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppTheme.warmBorder),
+                    ),
+                    child: TextField(
+                      controller: _searchController,
+                      decoration: InputDecoration(
+                        hintText: 'Search cafes, areas, or brew styles...',
+                        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFFA59B91)),
+                        prefixIcon: const Icon(Icons.search_rounded, color: AppTheme.primaryCaramel, size: 20),
+                        suffixIcon: _searchController.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear, size: 16, color: AppTheme.textMuted),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  _comparisonService.updateSearchQuery('');
+                                },
+                              )
+                            : null,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                      onChanged: (query) => _comparisonService.updateSearchQuery(query),
+                    ),
+                  ),
                 ),
-              );
+                const SizedBox(width: 10),
+                // Filter Button with Badge
+                Badge(
+                  isLabelVisible: activeFiltersCount > 0,
+                  label: Text('$activeFiltersCount', style: const TextStyle(fontSize: 10)),
+                  backgroundColor: AppTheme.primaryCaramel,
+                  child: IconButton.filledTonal(
+                    style: IconButton.styleFrom(
+                      backgroundColor: activeFiltersCount > 0
+                          ? AppTheme.primaryCaramel.withValues(alpha: 0.15)
+                          : Colors.white,
+                      side: const BorderSide(color: AppTheme.warmBorder),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.all(12),
+                    ),
+                    icon: Icon(
+                      Icons.tune_rounded,
+                      color: activeFiltersCount > 0 ? AppTheme.primaryCaramel : AppTheme.deepEspresso,
+                    ),
+                    onPressed: () => SearchFilterSheet.show(context),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Neighborhood Filter Chips
+            SizedBox(
+              height: 38,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _filterAreas.length,
+                separatorBuilder: (context, index) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final area = _filterAreas[index];
+                  final isSelected = criteria.neighborhood.toLowerCase() == area.toLowerCase();
+                  return ChoiceChip(
+                    label: Text(area),
+                    selected: isSelected,
+                    onSelected: (selected) {
+                      if (selected) {
+                        _comparisonService.updateFilterCriteria(
+                          criteria.copyWith(neighborhood: area),
+                        );
+                      }
+                    },
+                    selectedColor: AppTheme.primaryCaramel,
+                    labelStyle: TextStyle(
+                      color: isSelected ? Colors.white : AppTheme.deepEspresso,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      fontSize: 12,
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Active Filters Banner (if any filters applied)
+            if (activeFiltersCount > 0 || criteria.searchQuery.isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppTheme.accentFroth,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.warmBorder),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.filter_alt_outlined, size: 16, color: AppTheme.primaryCaramel),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Filtered by: ${activeFiltersCount > 0 ? "$activeFiltersCount parameters" : ""}${criteria.searchQuery.isNotEmpty ? " \"${criteria.searchQuery}\"" : ""}',
+                        style: const TextStyle(fontSize: 12, color: AppTheme.deepEspresso, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () {
+                        _searchController.clear();
+                        _comparisonService.resetFilterCriteria();
+                      },
+                      child: const Text(
+                        'Clear',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.primaryCaramel),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+
+            // Cafes Header
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Specialty Cafes in Bahrain',
+                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                Text(
+                  '${filteredCafes.length} Found',
+                  style: const TextStyle(
+                    color: AppTheme.primaryCaramel,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Cafe List or Empty State
+            if (filteredCafes.isEmpty)
+              _buildEmptyFilterState(context)
+            else
+              for (final cafe in filteredCafes) ...[
+                _buildCafeCard(context, cafe),
+                const SizedBox(height: 14),
+              ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildEmptyFilterState(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+      child: Column(
+        children: [
+          const Icon(Icons.coffee_maker_outlined, size: 48, color: AppTheme.textMuted),
+          const SizedBox(height: 12),
+          const Text(
+            'No Cafes Match Your Filter Criteria',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.deepEspresso),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Try widening your max price limit or clearing the search query.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.refresh_rounded, size: 16),
+            label: const Text('Reset All Filters'),
+            onPressed: () {
+              _searchController.clear();
+              _comparisonService.resetFilterCriteria();
             },
           ),
-        ),
-        const SizedBox(height: 16),
-
-        // Cafes Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Text(
-                'Specialty Cafes in Bahrain',
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-              ),
-            ),
-            Text(
-              '${filteredCafes.length} Found',
-              style: const TextStyle(
-                color: AppTheme.primaryCaramel,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        // Cafe List
-        for (final cafe in filteredCafes) ...[
-          _buildCafeCard(context, cafe),
-          const SizedBox(height: 14),
         ],
-      ],
+      ),
     );
   }
 
@@ -222,6 +373,7 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
 
   Widget _buildCafeCard(BuildContext context, CafeBranch cafe) {
     final theme = Theme.of(context);
+    final isAlreadyComparing = _comparisonService.isCafeSelected(cafe.id);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -296,9 +448,50 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  cafe.name,
-                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        cafe.name,
+                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    // Quick Compare Action Button
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        backgroundColor: isAlreadyComparing
+                            ? AppTheme.primaryCaramel.withValues(alpha: 0.12)
+                            : Colors.transparent,
+                        side: BorderSide(
+                          color: isAlreadyComparing ? AppTheme.primaryCaramel : AppTheme.warmBorder,
+                        ),
+                      ),
+                      icon: Icon(
+                        isAlreadyComparing ? Icons.check_rounded : Icons.compare_arrows_rounded,
+                        size: 14,
+                        color: AppTheme.primaryCaramel,
+                      ),
+                      label: Text(
+                        isAlreadyComparing ? 'Comparing' : 'Compare',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                      onPressed: () {
+                        _comparisonService.addCafeAndNavigateToCompare(cafe.id);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Added "${cafe.name}" to comparison matrix!'),
+                            backgroundColor: AppTheme.primaryCaramel,
+                            duration: const Duration(seconds: 1),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
