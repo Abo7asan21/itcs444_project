@@ -5,6 +5,7 @@ import '../../models/cafe_branch.dart';
 import '../../services/auth_service.dart';
 import '../../services/comparison_service.dart';
 import 'search_filter_sheet.dart';
+import 'table_booking_screen.dart';
 
 /// Standalone Customer Dashboard (can be used directly or inside CustomerMainShell).
 class CustomerDashboard extends StatelessWidget {
@@ -535,6 +536,27 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
                     const SizedBox(width: 8),
                     Expanded(child: _buildPriceBadge('Espresso', cafe.formattedEspresso)),
                   ],
+                ),
+                const SizedBox(height: 12),
+
+                // Table Booking CTA Button
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                    icon: const Icon(Icons.table_restaurant_rounded, size: 16),
+                    label: const Text('Book a Table'),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (ctx) => TableBookingScreen(cafe: cafe),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ],
             ),

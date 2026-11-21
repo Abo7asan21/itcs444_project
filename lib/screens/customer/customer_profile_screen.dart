@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/booking_and_pass_models.dart';
 import '../../services/auth_service.dart';
+import '../../services/booking_service.dart';
+import 'table_booking_screen.dart';
 
 class CustomerProfileScreen extends StatefulWidget {
   const CustomerProfileScreen({super.key});
@@ -137,6 +140,10 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
 
           // Favorite Drink / Cafe Photo Gallery
           _buildPhotoGallery(context),
+          const SizedBox(height: 20),
+
+          // Customer Table Reservations Section
+          _buildReservationsSection(context, user),
           const SizedBox(height: 20),
 
           // Editable Profile Details Form
@@ -486,6 +493,187 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildReservationsSection(BuildContext context, dynamic user) {
+    final theme = Theme.of(context);
+    final bookingService = BookingService();
+
+    return ListenableBuilder(
+      listenable: bookingService,
+      builder: (context, _) {
+        final customerName = user?.name ?? 'Salem Al-Haddad';
+        final bookings = bookingService.getBookingsForCustomer(customerName);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'My Table Reservations',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.deepEspresso,
+                  ),
+                ),
+                Text(
+                  '${bookings.length} Bookings',
+                  style: const TextStyle(
+                    color: AppTheme.primaryCaramel,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (bookings.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.warmBorder),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.event_seat_outlined, color: AppTheme.textMuted, size: 24),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'No table reservations yet. Book a table from the Explore tab!',
+                        style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              for (final booking in bookings) ...[
+                _buildCustomerBookingCard(context, bookingService, booking),
+                const SizedBox(height: 10),
+              ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildCustomerBookingCard(
+    BuildContext context,
+    BookingService bookingService,
+    TableBooking booking,
+  ) {
+    final statusColor = booking.status.badgeColor;
+
+    return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppTheme.warmBorder),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    booking.cafeName,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: statusColor.withValues(alpha: 0.5)),
+                  ),
+                  child: Text(
+                    booking.status.displayName,
+                    style: TextStyle(
+                      color: statusColor,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Icon(Icons.calendar_today_outlined, size: 14, color: AppTheme.primaryCaramel),
+                const SizedBox(width: 4),
+                Text(
+                  '${booking.formattedDate} • ${booking.timeSlot}',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.darkRoast),
+                ),
+                const SizedBox(width: 14),
+                const Icon(Icons.people_outline, size: 14, color: AppTheme.textMuted),
+                const SizedBox(width: 4),
+                Text(
+                  '${booking.guestCount} Guests',
+                  style: const TextStyle(fontSize: 12, color: AppTheme.darkRoast),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              booking.seatingZone,
+              style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+            ),
+            if (booking.isActive) ...[
+              const SizedBox(height: 10),
+              const Divider(height: 1),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.edit_calendar_rounded, size: 14),
+                    label: const Text('Reschedule', style: TextStyle(fontSize: 11)),
+                    onPressed: () => showRescheduleModal(context, booking),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      foregroundColor: AppTheme.alertRed,
+                    ),
+                    icon: const Icon(Icons.close_rounded, size: 14),
+                    label: const Text('Cancel', style: TextStyle(fontSize: 11)),
+                    onPressed: () {
+                      bookingService.cancelBooking(booking.id);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Reservation cancelled successfully.'),
+                          backgroundColor: AppTheme.alertRed,
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

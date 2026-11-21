@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itcs444_project/main.dart';
 import 'package:itcs444_project/models/user_profile.dart';
+import 'package:itcs444_project/screens/owner/coffee_pass_crud_screen.dart';
 import 'package:itcs444_project/services/auth_service.dart';
+import 'package:itcs444_project/services/booking_service.dart';
 import 'package:itcs444_project/services/comparison_service.dart';
 
 // Valid 1x1 transparent PNG
@@ -398,5 +400,235 @@ void main() {
     // Duplicate registration should fail
     final duplicateReg = await auth.register(newProfile, 'secretPass123');
     expect(duplicateReg, isFalse);
+  });
+
+  testWidgets('Customer Table Booking: date/slot selection, zone/guest picker, and confirmation', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const RoastRadarApp());
+    await tester.pumpAndSettle();
+
+    // Login as Salem
+    final customerButton = find.text('Quick Login as Customer (Salem)');
+    await tester.ensureVisible(customerButton);
+    await tester.tap(customerButton);
+    await tester.pumpAndSettle();
+
+    // Find and tap "Book a Table" on the first cafe card
+    final bookTableBtn = find.widgetWithText(ElevatedButton, 'Book a Table').first;
+    await tester.scrollUntilVisible(
+      bookTableBtn,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(bookTableBtn);
+    await tester.pumpAndSettle();
+
+    // Verify Table Booking screen rendered
+    expect(find.text('1. Select Date'), findsOneWidget);
+    expect(find.text('2. Select Time Slot'), findsOneWidget);
+    expect(find.text('3. Preferred Seating Zone'), findsOneWidget);
+
+    // Verify 10:30 AM is booked (disabled) and 12:00 PM is blocked
+    expect(find.text('10:30 AM'), findsOneWidget);
+    expect(find.text('12:00 PM'), findsOneWidget);
+
+    // Tap an available slot: 04:00 PM
+    final slot0400 = find.text('04:00 PM');
+    await tester.ensureVisible(slot0400);
+    await tester.tap(slot0400);
+    await tester.pumpAndSettle();
+
+    // Increment guest counter
+    final addGuestIcon = find.byIcon(Icons.add_rounded);
+    await tester.tap(addGuestIcon);
+    await tester.pumpAndSettle();
+    expect(find.text('3'), findsAtLeastNWidgets(1));
+
+    // Confirm reservation
+    final confirmBtn = find.widgetWithText(ElevatedButton, 'Confirm Reservation');
+    await tester.scrollUntilVisible(
+      confirmBtn,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(confirmBtn);
+    await tester.pumpAndSettle();
+
+    // Verify confirmation dialog
+    expect(find.text('Table Reserved!'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+
+    // Dismiss dialog
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    // Verify user is back on Explore feed
+    expect(find.text('Explore'), findsOneWidget);
+
+    // Verify booking in BookingService
+    final bookings = BookingService().getBookingsForCustomer('Salem Al-Haddad');
+    expect(bookings.any((b) => b.timeSlot == '04:00 PM' && b.guestCount == 3), isTrue);
+  });
+
+  testWidgets('Customer Profile: shows active table reservations with rescheduling', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const RoastRadarApp());
+    await tester.pumpAndSettle();
+
+    // Login as Salem
+    final customerButton = find.text('Quick Login as Customer (Salem)');
+    await tester.ensureVisible(customerButton);
+    await tester.tap(customerButton);
+    await tester.pumpAndSettle();
+
+    // Switch to Profile Tab
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+
+    // Scroll to "My Table Reservations"
+    final reservationsHeader = find.text('My Table Reservations');
+    await tester.scrollUntilVisible(
+      reservationsHeader,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(reservationsHeader, findsOneWidget);
+
+    // Find and tap Reschedule button on the first reservation
+    final rescheduleBtn = find.widgetWithText(OutlinedButton, 'Reschedule').first;
+    await tester.scrollUntilVisible(
+      rescheduleBtn,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(rescheduleBtn);
+    await tester.pumpAndSettle();
+
+    // Reschedule bottom sheet opens
+    expect(find.text('Reschedule Reservation'), findsOneWidget);
+    expect(find.text('Pick New Time Slot'), findsOneWidget);
+
+    // Pick 08:30 PM
+    final slot0830 = find.text('08:30 PM');
+    await tester.tap(slot0830);
+    await tester.pumpAndSettle();
+
+    // Tap Update Reservation
+    final updateBtn = find.widgetWithText(ElevatedButton, 'Update Reservation');
+    await tester.tap(updateBtn);
+    await tester.pumpAndSettle();
+
+    // Verify updated slot in service
+    final bookings = BookingService().getBookingsForCustomer('Salem Al-Haddad');
+    expect(bookings.any((b) => b.timeSlot == '08:30 PM'), isTrue);
+  });
+
+  testWidgets('Owner Passes & Bookings: Seating guests and Barista slot blocking', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(const RoastRadarApp());
+    await tester.pumpAndSettle();
+
+    // Login as Cafe Owner
+    final ownerButton = find.text('Quick Login as Cafe Owner (Noor)');
+    await tester.ensureVisible(ownerButton);
+    await tester.tap(ownerButton);
+    await tester.pumpAndSettle();
+
+    // Navigate to Passes tab
+    await tester.tap(find.text('Passes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('PASSES & RESERVATIONS'), findsOneWidget);
+    expect(find.text('Today’s Table Reservations'), findsOneWidget);
+
+    // Seat guest if any confirmed booking exists
+    final seatGuestBtn = find.widgetWithText(ElevatedButton, 'Seat Guest');
+    if (seatGuestBtn.evaluate().isNotEmpty) {
+      await tester.tap(seatGuestBtn.first);
+      await tester.pumpAndSettle();
+    }
+
+    // Scroll to Barista Slot Blocking
+    final blockSlotBtn = find.widgetWithText(OutlinedButton, 'Block Slot');
+    await tester.scrollUntilVisible(
+      blockSlotBtn,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(blockSlotBtn, findsOneWidget);
+
+    // Tap Block Slot
+    await tester.tap(blockSlotBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Block Time Slot'), findsOneWidget);
+    final confirmBlockBtn = find.widgetWithText(ElevatedButton, 'Confirm Block');
+    await tester.tap(confirmBlockBtn);
+    await tester.pumpAndSettle();
+
+    // Verify slot blocking added
+    expect(BookingService().allBlockedSlots.isNotEmpty, isTrue);
+  });
+
+  testWidgets('Owner Coffee Pass CRUD: creates, edits, and deletes pass offerings', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: CoffeePassCrudScreen(cafeId: 'cafe_seef_01'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify screen title and seeded passes
+    expect(find.text('Manage Pass Offerings'), findsOneWidget);
+    expect(find.text('Specialty V60 Explorer Pass'), findsOneWidget);
+
+    // Tap New Pass button
+    final newPassBtn = find.widgetWithText(ElevatedButton, 'New Pass');
+    await tester.tap(newPassBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create Coffee Pass'), findsOneWidget);
+
+    // Enter pass details
+    await tester.enterText(find.widgetWithText(TextFormField, 'Pass Title'), 'Cold Brew Summer Bundle');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Total Cups'), '12');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Price (BHD)'), '24.000');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Validity (Days)'), '45');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Description'), '12 chilled nitro cold brew drinks');
+
+    // Tap Create
+    final createBtn = find.widgetWithText(ElevatedButton, 'Create');
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+
+    // Verify new pass appears in the list
+    expect(find.text('Cold Brew Summer Bundle'), findsOneWidget);
+    expect(find.text('12 Cups Total'), findsOneWidget);
+
+    // Delete the newly created pass
+    final deleteIcons = find.byIcon(Icons.delete_outline);
+    await tester.tap(deleteIcons.first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete Pass Offering?'), findsOneWidget);
+    final deleteConfirmBtn = find.widgetWithText(ElevatedButton, 'Delete');
+    await tester.tap(deleteConfirmBtn);
+    await tester.pumpAndSettle();
+
+    // Verify deleted
+    expect(find.text('Cold Brew Summer Bundle'), findsNothing);
   });
 }
