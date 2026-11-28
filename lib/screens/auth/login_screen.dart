@@ -50,9 +50,11 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
     } else {
+      final errorMsg = AuthService().lastErrorMessage ??
+          'Invalid credentials. Check email/password or use 1-Tap Demo below.';
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Invalid credentials. Check email/password or use 1-Tap Demo below.'),
+        SnackBar(
+          content: Text(errorMsg),
           backgroundColor: AppTheme.alertRed,
           behavior: SnackBarBehavior.floating,
         ),

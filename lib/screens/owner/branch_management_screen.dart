@@ -1,8 +1,12 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/mock_coffee_data.dart';
 import '../../models/cafe_branch.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/image_picker_bottom_sheet.dart';
+import '../../widgets/user_avatar.dart';
 
 class BranchManagementScreen extends StatefulWidget {
   const BranchManagementScreen({super.key});
@@ -457,13 +461,28 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppTheme.primaryCaramel,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.storefront, color: Colors.white, size: 28),
+          UserAvatar(
+            imageUrl: AuthService().currentUser?.profileImageUrl,
+            radius: 26,
+            isEditable: true,
+            onEditTap: () {
+              showImagePickerSheet(context, (pickedPath) {
+                final currentUser = AuthService().currentUser;
+                if (currentUser != null) {
+                  AuthService().updateProfile(
+                    currentUser.copyWith(profileImageUrl: pickedPath),
+                  );
+                  setState(() {});
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Owner profile picture updated!'),
+                      backgroundColor: AppTheme.successGreen,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              });
+            },
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -513,20 +532,39 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Branch Atmosphere Photos',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: AppTheme.deepEspresso,
+            Expanded(
+              child: Text(
+                'Branch Atmosphere Photos (${images.length})',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-            Text(
-              '${images.length} Photos',
-              style: const TextStyle(
-                color: AppTheme.primaryCaramel,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
+            TextButton.icon(
+              icon: const Icon(Icons.add_a_photo_outlined, size: 16),
+              label: const Text('Add Photo', style: TextStyle(fontSize: 12)),
+              onPressed: () {
+                showImagePickerSheet(
+                  context,
+                  (pickedPath) {
+                    if (pickedPath.isNotEmpty) {
+                      final updatedImages = List<String>.from(_currentCafe.imageUrls)
+                        ..insert(0, pickedPath);
+                      final updatedCafe = _currentCafe.copyWith(imageUrls: updatedImages);
+                      MockCoffeeData.updateCafe(updatedCafe);
+                      setState(() => _currentCafe = updatedCafe);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Added new photo to branch gallery!'),
+                          backgroundColor: AppTheme.successGreen,
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                  showRemoveOption: false,
+                );
+              },
             ),
           ],
         ),
@@ -538,20 +576,34 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
             itemCount: images.length,
             separatorBuilder: (context, index) => const SizedBox(width: 10),
             itemBuilder: (context, index) {
+              final imgPath = images[index];
+              final isNetworkOrWeb = imgPath.startsWith('http') || kIsWeb;
+
               return ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: SizedBox(
                   width: 160,
-                  child: Image.network(
-                    images[index],
-                    fit: BoxFit.cover,
-                    errorBuilder: (ctx, err, stack) => Container(
-                      color: AppTheme.accentFroth,
-                      child: const Center(
-                        child: Icon(Icons.coffee, color: AppTheme.primaryCaramel),
-                      ),
-                    ),
-                  ),
+                  child: isNetworkOrWeb
+                      ? Image.network(
+                          imgPath,
+                          fit: BoxFit.cover,
+                          errorBuilder: (ctx, err, stack) => Container(
+                            color: AppTheme.accentFroth,
+                            child: const Center(
+                              child: Icon(Icons.coffee, color: AppTheme.primaryCaramel),
+                            ),
+                          ),
+                        )
+                      : Image.file(
+                          File(imgPath),
+                          fit: BoxFit.cover,
+                          errorBuilder: (ctx, err, stack) => Container(
+                            color: AppTheme.accentFroth,
+                            child: const Center(
+                              child: Icon(Icons.coffee, color: AppTheme.primaryCaramel),
+                            ),
+                          ),
+                        ),
                 ),
               );
             },

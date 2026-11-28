@@ -4,6 +4,8 @@ import '../../models/booking_and_pass_models.dart';
 import '../../services/auth_service.dart';
 import '../../services/booking_service.dart';
 import '../../services/pass_lifecycle_service.dart';
+import '../../widgets/image_picker_bottom_sheet.dart';
+import '../../widgets/user_avatar.dart';
 import 'customer_passes_screen.dart';
 import 'table_booking_screen.dart';
 
@@ -23,6 +25,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
 
   late String _preferredRoast;
   late String _preferredBrew;
+  late String _profileImageUrl;
 
   final List<String> _roastOptions = ['Light Roast', 'Medium Roast', 'Dark Roast'];
   final List<String> _brewOptions = [
@@ -80,6 +83,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
     if (!_brewOptions.contains(_preferredBrew)) {
       _preferredBrew = _brewOptions.first;
     }
+    _profileImageUrl = user?.profileImageUrl ?? '';
   }
 
   @override
@@ -107,6 +111,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
       phone: _phoneController.text.trim(),
       preferredRoast: bareRoast,
       preferredBrew: _preferredBrew,
+      profileImageUrl: _profileImageUrl,
     );
 
     AuthService().updateProfile(updated);
@@ -117,7 +122,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
           children: [
             Icon(Icons.check_circle_rounded, color: Colors.white),
             SizedBox(width: 8),
-            Text('Profile updated successfully!'),
+            Expanded(child: Text('Profile picture and details updated!')),
           ],
         ),
         backgroundColor: AppTheme.successGreen,
@@ -338,13 +343,15 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
       ),
       child: Row(
         children: [
-          CircleAvatar(
+          UserAvatar(
+            imageUrl: _profileImageUrl,
             radius: 30,
-            backgroundImage: NetworkImage(
-              user?.profileImageUrl ??
-                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
-            ),
-            backgroundColor: AppTheme.primaryCaramel,
+            isEditable: true,
+            onEditTap: () {
+              showImagePickerSheet(context, (pickedPath) {
+                setState(() => _profileImageUrl = pickedPath);
+              });
+            },
           ),
           const SizedBox(width: 14),
           Expanded(

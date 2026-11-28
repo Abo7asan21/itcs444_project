@@ -21,6 +21,7 @@ import 'package:itcs444_project/services/pass_lifecycle_service.dart';
 import 'package:itcs444_project/services/theme_service.dart';
 import 'package:itcs444_project/widgets/shimmer_loading_skeleton.dart';
 import 'package:itcs444_project/widgets/theme_toggle_button.dart';
+import 'package:itcs444_project/widgets/user_avatar.dart';
 
 // Valid 1x1 transparent PNG
 final Uint8List _kTransparentImageBytes = base64Decode(
@@ -931,5 +932,55 @@ void main() {
     // Verify bottom action dock
     expect(find.widgetWithText(ElevatedButton, 'Book a Table'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Compare'), findsOneWidget);
+  });
+
+  testWidgets('Phase A: UserAvatar default guest fallback & ImagePicker bottom sheet', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    // 1. Default guest avatar renders person icon when imageUrl is empty
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: UserAvatar(imageUrl: '', radius: 32, isEditable: true),
+        ),
+      ),
+    );
+    expect(find.byIcon(Icons.person_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.camera_alt_rounded), findsOneWidget);
+
+    // 2. Customer Profile opens Camera/Gallery bottom sheet & resets to default
+    await tester.pumpWidget(const RoastRadarApp());
+    await tester.pumpAndSettle();
+
+    final customerButton = find.text('Quick Login as Customer (Salem)');
+    await tester.ensureVisible(customerButton);
+    await tester.tap(customerButton);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+
+    // Tap editable UserAvatar on Profile header
+    await tester.tap(find.byType(UserAvatar));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Update Profile Photo'), findsOneWidget);
+    expect(find.text('Take a Photo'), findsOneWidget);
+    expect(find.text('Choose from Gallery'), findsOneWidget);
+    expect(find.text('Remove Photo / Use Default'), findsOneWidget);
+
+    // Tap Remove Photo / Use Default -> resets to guest avatar
+    await tester.tap(find.text('Remove Photo / Use Default'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(UserAvatar),
+        matching: find.byIcon(Icons.person_rounded),
+      ),
+      findsOneWidget,
+    );
   });
 }

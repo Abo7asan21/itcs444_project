@@ -6,6 +6,7 @@ import '../../models/cafe_branch.dart';
 import '../../services/auth_service.dart';
 import '../../services/comparison_service.dart';
 import '../../widgets/shimmer_loading_skeleton.dart';
+import '../../widgets/user_avatar.dart';
 import 'cafe_details_screen.dart';
 import 'cafe_reviews_screen.dart';
 import 'search_filter_sheet.dart';
@@ -397,10 +398,9 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
       ),
       child: Row(
         children: [
-          CircleAvatar(
+          UserAvatar(
+            imageUrl: user.profileImageUrl,
             radius: 26,
-            backgroundImage: NetworkImage(user.profileImageUrl),
-            backgroundColor: AppTheme.primaryCaramel,
           ),
           const SizedBox(width: 12),
           Expanded(

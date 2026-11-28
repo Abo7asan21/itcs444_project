@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/image_picker_bottom_sheet.dart';
+import '../../widgets/user_avatar.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -46,6 +48,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _obscurePassword = true;
   bool _isLoading = false;
+  String _profileImageUrl = '';
 
   @override
   void dispose() {
@@ -72,9 +75,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       email: _emailController.text.trim(),
       phone: _phoneController.text.trim(),
       role: _selectedRole,
-      profileImageUrl: _selectedRole == UserRole.customer
-          ? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'
-          : 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80',
+      profileImageUrl: _profileImageUrl,
       preferredBrew: _selectedBrewStyle,
       managedCafeName: _selectedRole == UserRole.cafeOwner
           ? _cafeNameController.text.trim()
@@ -108,9 +109,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       // Pop register screen so main auth listener routes user to their dashboard
       Navigator.of(context).pop();
     } else {
+      final errorMsg = AuthService().lastErrorMessage ??
+          'Email is already registered. Please sign in or use another email.';
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Email is already registered. Please sign in or use another email.'),
+        SnackBar(
+          content: Text(errorMsg),
           backgroundColor: AppTheme.alertRed,
           behavior: SnackBarBehavior.floating,
         ),
@@ -151,7 +154,43 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           'Select your profile role to personalize your experience.',
                           style: theme.textTheme.bodySmall,
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 16),
+
+                        // Default Guest Avatar + Optional Photo Picker
+                        Center(
+                          child: Column(
+                            children: [
+                              UserAvatar(
+                                imageUrl: _profileImageUrl,
+                                radius: 36,
+                                isEditable: true,
+                                onEditTap: () {
+                                  showImagePickerSheet(context, (pickedPath) {
+                                    setState(() => _profileImageUrl = pickedPath);
+                                  });
+                                },
+                              ),
+                              const SizedBox(height: 6),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                onPressed: () {
+                                  showImagePickerSheet(context, (pickedPath) {
+                                    setState(() => _profileImageUrl = pickedPath);
+                                  });
+                                },
+                                child: Text(
+                                  _profileImageUrl.isEmpty ? 'Add Photo' : 'Change Photo',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
 
                         // Role Selector SegmentedButton
                         SegmentedButton<UserRole>(
