@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/mock_coffee_data.dart';
 import '../../models/cafe_branch.dart';
+import '../../services/cafe_repository.dart';
 import '../../services/comparison_service.dart';
 
 /// Interactive Side-by-Side Cafe Comparison Screen supporting 2 or 3 cafes,
@@ -315,34 +316,41 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
     return AnimatedBuilder(
       animation: _service,
       builder: (context, _) {
-        final cafes = _service.selectedCafes;
+        return StreamBuilder<List<CafeBranch>>(
+          stream: CafeRepository().getCafesStream(),
+          initialData: MockCoffeeData.mockCafes,
+          builder: (context, snapshot) {
+            final allCafes = snapshot.data ?? MockCoffeeData.mockCafes;
+            final cafes = _service.resolveSelectedCafes(allCafes);
 
-        return SingleChildScrollView(
-          padding: const EdgeInsets.only(left: 16, right: 16, top: 14, bottom: 80),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header Card
-              _buildTopHeaderCard(context),
-              const SizedBox(height: 14),
+            return SingleChildScrollView(
+              padding: const EdgeInsets.only(left: 16, right: 16, top: 14, bottom: 80),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Header Card
+                  _buildTopHeaderCard(context),
+                  const SizedBox(height: 14),
 
-              // Presets and Saved Lists bar
-              _buildPresetsRow(context),
-              const SizedBox(height: 14),
+                  // Presets and Saved Lists bar
+                  _buildPresetsRow(context),
+                  const SizedBox(height: 14),
 
-              // Active Cafe Selection Chips
-              _buildActiveCafeSelectorChips(context, cafes),
-              const SizedBox(height: 16),
+                  // Active Cafe Selection Chips
+                  _buildActiveCafeSelectorChips(context, cafes),
+                  const SizedBox(height: 16),
 
-              // Side-by-Side Comparison Matrix
-              if (cafes.length < 2)
-                const Center(
-                  child: Text('Please select at least 2 cafes to compare.'),
-                )
-              else
-                _buildComparisonMatrix(context, cafes),
-            ],
-          ),
+                  // Side-by-Side Comparison Matrix
+                  if (cafes.length < 2)
+                    const Center(
+                      child: Text('Please select at least 2 cafes to compare.'),
+                    )
+                  else
+                    _buildComparisonMatrix(context, cafes),
+                ],
+              ),
+            );
+          },
         );
       },
     );

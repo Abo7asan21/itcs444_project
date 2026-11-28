@@ -1,5 +1,15 @@
+import 'dart:async';
 import 'dart:math';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+
+DateTime _parseLifecycleDate(dynamic raw) {
+  if (raw is Timestamp) return raw.toDate();
+  if (raw is DateTime) return raw;
+  if (raw is String) return DateTime.tryParse(raw) ?? DateTime.now();
+  return DateTime.now();
+}
 
 /// Status workflow for barista orders, table services, and pass redemptions.
 enum BaristaWorkStatus {
@@ -115,6 +125,46 @@ class CustomerPassSubscription {
       redemptionHistory: redemptionHistory ?? this.redemptionHistory,
     );
   }
+
+  Map<String, Object?> toMap() {
+    return {
+      'id': id,
+      'passCode': passCode,
+      'userId': customerId,
+      'customerId': customerId,
+      'customerName': customerName,
+      'customerEmail': customerEmail,
+      'cafeId': cafeId,
+      'cafeName': cafeName,
+      'passTitle': passTitle,
+      'totalCups': totalCups,
+      'remainingCups': remainingCups,
+      'expiryDate': Timestamp.fromDate(expiryDate),
+      'redemptionCode': redemptionCode,
+      'redemptionHistory': redemptionHistory,
+    };
+  }
+
+  factory CustomerPassSubscription.fromMap(Map<String, dynamic> map, {String? docId}) {
+    return CustomerPassSubscription(
+      id: docId ?? (map['id'] as String? ?? ''),
+      passCode: map['passCode'] as String? ?? '',
+      customerId: map['customerId'] as String? ?? (map['userId'] as String? ?? ''),
+      customerName: map['customerName'] as String? ?? '',
+      customerEmail: map['customerEmail'] as String? ?? '',
+      cafeId: map['cafeId'] as String? ?? '',
+      cafeName: map['cafeName'] as String? ?? '',
+      passTitle: map['passTitle'] as String? ?? '',
+      totalCups: (map['totalCups'] as num?)?.toInt() ?? 10,
+      remainingCups: (map['remainingCups'] as num?)?.toInt() ?? 0,
+      expiryDate: _parseLifecycleDate(map['expiryDate']),
+      redemptionCode: map['redemptionCode'] as String? ?? 'RR-0000',
+      redemptionHistory: (map['redemptionHistory'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const <String>[],
+    );
+  }
 }
 
 /// Represents an active work session in the barista queue.
@@ -182,10 +232,52 @@ class BaristaServiceSession {
       completedAt: completedAt ?? this.completedAt,
     );
   }
+
+  Map<String, Object?> toMap() {
+    return {
+      'id': id,
+      'cafeId': cafeId,
+      'cafeName': cafeName,
+      'customerName': customerName,
+      'customerPhone': customerPhone,
+      'passSubscriptionId': passSubscriptionId,
+      'bookingId': bookingId,
+      'serviceType': serviceType,
+      'details': details,
+      'status': status.name,
+      'proofPhotoUrl': proofPhotoUrl,
+      'createdAt': Timestamp.fromDate(createdAt),
+      'completedAt': completedAt != null ? Timestamp.fromDate(completedAt!) : null,
+    };
+  }
+
+  factory BaristaServiceSession.fromMap(Map<String, dynamic> map, {String? docId}) {
+    final statusName = map['status'] as String? ?? 'scheduled';
+    final parsedStatus = BaristaWorkStatus.values.firstWhere(
+      (s) => s.name == statusName,
+      orElse: () => BaristaWorkStatus.scheduled,
+    );
+
+    return BaristaServiceSession(
+      id: docId ?? (map['id'] as String? ?? ''),
+      cafeId: map['cafeId'] as String? ?? '',
+      cafeName: map['cafeName'] as String? ?? '',
+      customerName: map['customerName'] as String? ?? '',
+      customerPhone: map['customerPhone'] as String? ?? '',
+      passSubscriptionId: map['passSubscriptionId'] as String?,
+      bookingId: map['bookingId'] as String?,
+      serviceType: map['serviceType'] as String? ?? 'Pass Cup Redemption',
+      details: map['details'] as String? ?? '',
+      status: parsedStatus,
+      proofPhotoUrl: map['proofPhotoUrl'] as String?,
+      createdAt: _parseLifecycleDate(map['createdAt']),
+      completedAt: map['completedAt'] != null ? _parseLifecycleDate(map['completedAt']) : null,
+    );
+  }
 }
 
 /// Central reactive service managing the coffee pass redemption lifecycle,
-/// barista work status pipeline, and proof-of-serving updates.
+/// barista work status pipeline, and proof-of-serving updates via Cloud Firestore streams.
 class PassLifecycleService extends ChangeNotifier {
   static final PassLifecycleService _instance = PassLifecycleService._internal();
   factory PassLifecycleService() => _instance;
@@ -194,6 +286,13 @@ class PassLifecycleService extends ChangeNotifier {
     _seedInitialData();
   }
 
+  bool get _useFirebase => Firebase.apps.isNotEmpty;
+
+  CollectionReference<Map<String, dynamic>> get _passesCol =>
+      FirebaseFirestore.instance.collection('passes');
+  CollectionReference<Map<String, dynamic>> get _sessionsCol =>
+      FirebaseFirestore.instance.collection('barista_sessions');
+
   final List<CustomerPassSubscription> _subscriptions = [];
   final List<BaristaServiceSession> _sessions = [];
   final Map<String, int> _dailyCompletedCounters = {};
@@ -201,7 +300,6 @@ class PassLifecycleService extends ChangeNotifier {
   List<CustomerPassSubscription> get allSubscriptions => List.unmodifiable(_subscriptions);
   List<BaristaServiceSession> get allSessions => List.unmodifiable(_sessions);
 
-  // Curated specialty coffee proof photos for barista completion
   static const List<Map<String, String>> proofPhotoPresets = [
     {
       'title': 'V60 Pour-over Pour',
@@ -222,13 +320,11 @@ class PassLifecycleService extends ChangeNotifier {
   ];
 
   void _seedInitialData() {
-    // Pre-seed active passes required by brief:
-    // Salem (Customer): 8/10 cups remaining
     _subscriptions.add(
       CustomerPassSubscription(
         id: 'sub_salem_01',
         passCode: 'PASS-2026-BH-01',
-        customerId: 'user_customer_01',
+        customerId: 'user_cust_01',
         customerName: 'Salem Al-Haddad',
         customerEmail: 'salem@roastradar.bh',
         cafeId: 'cafe_seef_01',
@@ -245,7 +341,6 @@ class PassLifecycleService extends ChangeNotifier {
       ),
     );
 
-    // Dana Al-Ghatam: 19/30 cups remaining
     _subscriptions.add(
       CustomerPassSubscription(
         id: 'sub_dana_02',
@@ -266,7 +361,6 @@ class PassLifecycleService extends ChangeNotifier {
       ),
     );
 
-    // Hasan Radhi: 3/5 cups remaining
     _subscriptions.add(
       CustomerPassSubscription(
         id: 'sub_hasan_03',
@@ -284,7 +378,6 @@ class PassLifecycleService extends ChangeNotifier {
       ),
     );
 
-    // Pre-seed barista work sessions for Roast Craft (cafe_seef_01)
     _sessions.addAll([
       BaristaServiceSession(
         id: 'sess_01',
@@ -331,6 +424,44 @@ class PassLifecycleService extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
+  // Real-Time Firestore Streams
+  // ---------------------------------------------------------------------------
+
+  Stream<List<CustomerPassSubscription>> streamPassesForCustomer({
+    String? userId,
+    String? customerName,
+  }) {
+    if (!_useFirebase) {
+      return Stream<List<CustomerPassSubscription>>.value(
+        getPassesForCustomer(customerName ?? 'Salem Al-Haddad'),
+      );
+    }
+
+    final Query<Map<String, dynamic>> query = (customerName != null && customerName.isNotEmpty)
+        ? _passesCol.where('customerName', isEqualTo: customerName)
+        : _passesCol.where('userId', isEqualTo: userId ?? '');
+
+    return query.snapshots().map((snap) {
+      return snap.docs
+          .map((d) => CustomerPassSubscription.fromMap(d.data(), docId: d.id))
+          .toList();
+    });
+  }
+
+  Stream<List<BaristaServiceSession>> streamSessionsForCafe(String cafeId) {
+    if (!_useFirebase) {
+      return Stream<List<BaristaServiceSession>>.value(getSessionsForCafe(cafeId));
+    }
+    return _sessionsCol.where('cafeId', isEqualTo: cafeId).snapshots().map((snap) {
+      final list = snap.docs
+          .map((d) => BaristaServiceSession.fromMap(d.data(), docId: d.id))
+          .toList();
+      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return list;
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Customer Subscriptions Queries & Actions
   // ---------------------------------------------------------------------------
 
@@ -352,21 +483,19 @@ class PassLifecycleService extends ChangeNotifier {
     }
   }
 
-  /// Customer requests a redemption session at the counter.
   String requestCupRedemption({
     required CustomerPassSubscription subscription,
     required String drinkChoice,
   }) {
-    // Generate new redemption code if needed
     final code = 'RR-${1000 + Random().nextInt(9000)}';
     final index = _subscriptions.indexWhere((s) => s.id == subscription.id);
     if (index != -1) {
       _subscriptions[index] = _subscriptions[index].copyWith(redemptionCode: code);
     }
 
-    // Create a barista work session in Scheduled state
+    final sessionId = 'sess_${DateTime.now().millisecondsSinceEpoch}';
     final newSession = BaristaServiceSession(
-      id: 'sess_${DateTime.now().millisecondsSinceEpoch}',
+      id: sessionId,
       cafeId: subscription.cafeId,
       cafeName: subscription.cafeName,
       customerName: subscription.customerName,
@@ -380,31 +509,43 @@ class PassLifecycleService extends ChangeNotifier {
 
     _sessions.insert(0, newSession);
     notifyListeners();
+
+    if (_useFirebase) {
+      unawaited(_passesCol.doc(subscription.id).update({'redemptionCode': code}));
+      unawaited(_sessionsCol.doc(sessionId).set(newSession.toMap()));
+    }
     return code;
   }
 
-  /// Directly decrements pass counter by 1.
   bool decrementPassCounter(String passId, {String? notes}) {
     final index = _subscriptions.indexWhere((s) => s.id == passId);
-    if (index == -1) return false;
-
-    final current = _subscriptions[index];
-    if (current.remainingCups <= 0) return false;
-
-    final updatedRemaining = current.remainingCups - 1;
     final logEntry = notes ?? 'Redeemed 1 cup on ${_formatCurrentTimestamp()}';
-    final updatedHistory = List<String>.from(current.redemptionHistory)..insert(0, logEntry);
 
-    _subscriptions[index] = current.copyWith(
-      remainingCups: updatedRemaining,
-      redemptionHistory: updatedHistory,
-    );
+    if (index != -1) {
+      final current = _subscriptions[index];
+      if (current.remainingCups <= 0) return false;
+      final updatedRemaining = current.remainingCups - 1;
+      final updatedHistory = List<String>.from(current.redemptionHistory)..insert(0, logEntry);
 
+      _subscriptions[index] = current.copyWith(
+        remainingCups: updatedRemaining,
+        redemptionHistory: updatedHistory,
+      );
+    }
     notifyListeners();
-    return true;
+
+    if (_useFirebase) {
+      unawaited(
+        _passesCol.doc(passId).update({
+          'remainingCups': FieldValue.increment(-1),
+          'redemptionHistory': FieldValue.arrayUnion([logEntry]),
+        }),
+      );
+      return true;
+    }
+    return index != -1;
   }
 
-  /// Customer purchases/subscribes to a new pass bundle.
   CustomerPassSubscription purchasePass({
     required String customerId,
     required String customerName,
@@ -415,8 +556,9 @@ class PassLifecycleService extends ChangeNotifier {
     required int totalCups,
     required int validityDays,
   }) {
+    final docId = 'sub_${DateTime.now().millisecondsSinceEpoch}';
     final newPass = CustomerPassSubscription(
-      id: 'sub_${DateTime.now().millisecondsSinceEpoch}',
+      id: docId,
       passCode: 'PASS-${DateTime.now().year}-BH-${10 + _subscriptions.length}',
       customerId: customerId,
       customerName: customerName,
@@ -432,6 +574,10 @@ class PassLifecycleService extends ChangeNotifier {
 
     _subscriptions.insert(0, newPass);
     notifyListeners();
+
+    if (_useFirebase) {
+      unawaited(_passesCol.doc(docId).set(newPass.toMap()));
+    }
     return newPass;
   }
 
@@ -447,40 +593,59 @@ class PassLifecycleService extends ChangeNotifier {
     return _dailyCompletedCounters[cafeId] ?? 0;
   }
 
-  /// Advances a session: Scheduled -> In Progress -> Completed.
-  /// When transitioning to Completed, automatically decrements customer's pass.
   bool advanceSessionStatus(
     String sessionId,
     BaristaWorkStatus newStatus, {
     String? proofPhotoUrl,
+    String? passSubscriptionIdOverride,
+    String? detailsOverride,
   }) {
     final index = _sessions.indexWhere((s) => s.id == sessionId);
-    if (index == -1) return false;
-
-    final current = _sessions[index];
     final isNowCompleted = newStatus == BaristaWorkStatus.completed;
+    final now = DateTime.now();
 
-    _sessions[index] = current.copyWith(
-      status: newStatus,
-      proofPhotoUrl: proofPhotoUrl ?? current.proofPhotoUrl,
-      completedAt: isNowCompleted ? DateTime.now() : current.completedAt,
-    );
+    String? passId = passSubscriptionIdOverride;
+    String details = detailsOverride ?? 'Specialty Coffee Order';
 
-    // If completed and tied to a pass subscription, decrement pass counter!
-    if (isNowCompleted && current.passSubscriptionId != null) {
+    if (index != -1) {
+      final current = _sessions[index];
+      passId ??= current.passSubscriptionId;
+      details = current.details;
+
+      _sessions[index] = current.copyWith(
+        status: newStatus,
+        proofPhotoUrl: proofPhotoUrl ?? current.proofPhotoUrl,
+        completedAt: isNowCompleted ? now : current.completedAt,
+      );
+
+      if (isNowCompleted) {
+        _dailyCompletedCounters[current.cafeId] = (_dailyCompletedCounters[current.cafeId] ?? 0) + 1;
+      }
+    }
+
+    if (isNowCompleted && passId != null && passId.isNotEmpty) {
       decrementPassCounter(
-        current.passSubscriptionId!,
-        notes: 'Served "${current.details}" by barista at ${_formatCurrentTimestamp()}',
+        passId,
+        notes: 'Served "$details" by barista at ${_formatCurrentTimestamp()}',
       );
     }
 
-    // Increment branch completed counter
-    if (isNowCompleted) {
-      _dailyCompletedCounters[current.cafeId] = (_dailyCompletedCounters[current.cafeId] ?? 0) + 1;
-    }
-
     notifyListeners();
-    return true;
+
+    if (_useFirebase) {
+      final updateMap = <String, Object?>{
+        'status': newStatus.name,
+      };
+      if (proofPhotoUrl != null) {
+        updateMap['proofPhotoUrl'] = proofPhotoUrl;
+      }
+      if (isNowCompleted) {
+        updateMap['completedAt'] = Timestamp.fromDate(now);
+      }
+      unawaited(_sessionsCol.doc(sessionId).update(updateMap));
+      return true;
+    }
+    return index != -1;
   }
 
   String _formatCurrentTimestamp() {

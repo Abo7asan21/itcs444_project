@@ -119,6 +119,7 @@ class CafeBranch {
       'rating': rating,
       'imageUrls': imageUrls,
       'categoryTags': categoryTags,
+      'menu': menu.map((item) => item.toMap()).toList(),
     };
   }
 
@@ -148,6 +149,11 @@ class CafeBranch {
               ?.map((item) => item.toString())
               .toList() ??
           const <String>[],
+      menu: (map['menu'] as List<dynamic>?)
+              ?.whereType<Map<String, dynamic>>()
+              .map((item) => CafeMenuItem.fromMap(item))
+              .toList() ??
+          const <CafeMenuItem>[],
     );
   }
 

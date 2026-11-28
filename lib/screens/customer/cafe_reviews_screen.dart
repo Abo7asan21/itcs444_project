@@ -39,8 +39,12 @@ class CafeReviewsScreen extends StatelessWidget {
       body: ListenableBuilder(
         listenable: service,
         builder: (context, _) {
-          final summary = service.getCafeRatingSummary(cafe.id);
-          final reviews = service.getReviewsForCafe(cafe.id);
+          return StreamBuilder<List<CafeReview>>(
+            stream: service.streamReviewsForCafe(cafe.id),
+            initialData: service.getReviewsForCafe(cafe.id),
+            builder: (context, snapshot) {
+              final reviews = snapshot.data ?? const <CafeReview>[];
+              final summary = FinancialAndReviewService.computeRatingSummary(cafe.id, reviews);
 
           return SingleChildScrollView(
             padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 96),
@@ -131,6 +135,8 @@ class CafeReviewsScreen extends StatelessWidget {
                   ],
               ],
             ),
+          );
+            },
           );
         },
       ),

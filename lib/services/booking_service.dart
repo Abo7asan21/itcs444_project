@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import '../models/booking_and_pass_models.dart';
 
 /// Central reactive service managing cafe table bookings, scheduling,
-/// barista slot blocking, and coffee pass offerings.
+/// barista slot blocking, and coffee pass offerings via Cloud Firestore streams
+/// (with an in-memory fallback for isolated widget/unit tests).
 class BookingService extends ChangeNotifier {
   static final BookingService _instance = BookingService._internal();
   factory BookingService() => _instance;
@@ -19,7 +23,15 @@ class BookingService extends ChangeNotifier {
   List<CoffeePassOffering> get allPassOfferings => List.unmodifiable(_passOfferings);
   List<BlockedSlot> get allBlockedSlots => List.unmodifiable(_blockedSlots);
 
-  // Standard selectable daily time slots
+  bool get _useFirebase => Firebase.apps.isNotEmpty;
+
+  CollectionReference<Map<String, dynamic>> get _bookingsCol =>
+      FirebaseFirestore.instance.collection('bookings');
+  CollectionReference<Map<String, dynamic>> get _offeringsCol =>
+      FirebaseFirestore.instance.collection('pass_offerings');
+  CollectionReference<Map<String, dynamic>> get _blockedCol =>
+      FirebaseFirestore.instance.collection('blocked_slots');
+
   static const List<String> standardTimeSlots = [
     '09:00 AM',
     '10:30 AM',
@@ -43,7 +55,6 @@ class BookingService extends ChangeNotifier {
     final today = DateTime(now.year, now.month, now.day);
     final tomorrow = today.add(const Duration(days: 1));
 
-    // Seed realistic table bookings
     _bookings.addAll([
       TableBooking(
         id: 'book_01',
@@ -95,7 +106,6 @@ class BookingService extends ChangeNotifier {
       ),
     ]);
 
-    // Seed coffee pass offerings configured by cafe owners
     _passOfferings.addAll([
       const CoffeePassOffering(
         id: 'pass_offering_01',
@@ -135,7 +145,6 @@ class BookingService extends ChangeNotifier {
       ),
     ]);
 
-    // Seed a blocked slot (e.g., barista maintenance or private workshop)
     _blockedSlots.add(
       BlockedSlot(
         id: 'block_01',
@@ -148,7 +157,75 @@ class BookingService extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  // Bookings CRUD & Queries
+  // Real-Time Firestore Streams
+  // ---------------------------------------------------------------------------
+
+  Stream<List<TableBooking>> streamBookingsForCafe(String cafeId) {
+    if (!_useFirebase) {
+      return Stream<List<TableBooking>>.value(getBookingsForCafe(cafeId));
+    }
+    return _bookingsCol.where('cafeId', isEqualTo: cafeId).snapshots().map((snap) {
+      final list = snap.docs
+          .map((d) => TableBooking.fromMap(d.data(), docId: d.id))
+          .toList();
+      list.sort((a, b) => b.bookingDate.compareTo(a.bookingDate));
+      return list;
+    });
+  }
+
+  Stream<List<TableBooking>> streamBookingsForCustomer(String customerName) {
+    if (!_useFirebase) {
+      return Stream<List<TableBooking>>.value(getBookingsForCustomer(customerName));
+    }
+    return _bookingsCol
+        .where('customerName', isEqualTo: customerName)
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs
+          .map((d) => TableBooking.fromMap(d.data(), docId: d.id))
+          .toList();
+      list.sort((a, b) => b.bookingDate.compareTo(a.bookingDate));
+      return list;
+    });
+  }
+
+  Stream<List<BlockedSlot>> streamBlockedSlotsForCafe(String cafeId) {
+    if (!_useFirebase) {
+      return Stream<List<BlockedSlot>>.value(
+        _blockedSlots.where((s) => s.cafeId == cafeId).toList(),
+      );
+    }
+    return _blockedCol.where('cafeId', isEqualTo: cafeId).snapshots().map((snap) {
+      return snap.docs
+          .map((d) => BlockedSlot.fromMap(d.data(), docId: d.id))
+          .toList();
+    });
+  }
+
+  Stream<List<CoffeePassOffering>> streamPassOfferingsForCafe(String cafeId) {
+    if (!_useFirebase) {
+      return Stream<List<CoffeePassOffering>>.value(getPassOfferingsForCafe(cafeId));
+    }
+    return _offeringsCol.where('cafeId', isEqualTo: cafeId).snapshots().map((snap) {
+      return snap.docs
+          .map((d) => CoffeePassOffering.fromMap(d.data(), docId: d.id))
+          .toList();
+    });
+  }
+
+  Stream<List<CoffeePassOffering>> streamAllPassOfferings() {
+    if (!_useFirebase) {
+      return Stream<List<CoffeePassOffering>>.value(allPassOfferings);
+    }
+    return _offeringsCol.snapshots().map((snap) {
+      return snap.docs
+          .map((d) => CoffeePassOffering.fromMap(d.data(), docId: d.id))
+          .toList();
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Synchronous Queries & Firestore CRUD
   // ---------------------------------------------------------------------------
 
   List<TableBooking> getBookingsForCafe(String cafeId) {
@@ -171,8 +248,9 @@ class BookingService extends ChangeNotifier {
     required int guestCount,
     required String seatingZone,
   }) {
+    final docId = 'book_${DateTime.now().millisecondsSinceEpoch}';
     final booking = TableBooking(
-      id: 'book_${DateTime.now().millisecondsSinceEpoch}',
+      id: docId,
       cafeId: cafeId,
       cafeName: cafeName,
       customerName: customerName,
@@ -186,29 +264,49 @@ class BookingService extends ChangeNotifier {
 
     _bookings.insert(0, booking);
     notifyListeners();
+
+    if (_useFirebase) {
+      unawaited(_bookingsCol.doc(docId).set(booking.toMap()));
+    }
     return booking;
   }
 
   bool rescheduleBooking(String bookingId, DateTime newDate, String newTimeSlot) {
     final index = _bookings.indexWhere((b) => b.id == bookingId);
-    if (index == -1) return false;
-
-    _bookings[index] = _bookings[index].copyWith(
-      bookingDate: newDate,
-      timeSlot: newTimeSlot,
-      status: BookingStatus.confirmed,
-    );
+    if (index != -1) {
+      _bookings[index] = _bookings[index].copyWith(
+        bookingDate: newDate,
+        timeSlot: newTimeSlot,
+        status: BookingStatus.confirmed,
+      );
+    }
     notifyListeners();
-    return true;
+
+    if (_useFirebase) {
+      unawaited(
+        _bookingsCol.doc(bookingId).update({
+          'bookingDate': Timestamp.fromDate(newDate),
+          'timeSlot': newTimeSlot,
+          'status': BookingStatus.confirmed.name,
+        }),
+      );
+      return true;
+    }
+    return index != -1;
   }
 
   bool updateBookingStatus(String bookingId, BookingStatus newStatus) {
     final index = _bookings.indexWhere((b) => b.id == bookingId);
-    if (index == -1) return false;
-
-    _bookings[index] = _bookings[index].copyWith(status: newStatus);
+    if (index != -1) {
+      _bookings[index] = _bookings[index].copyWith(status: newStatus);
+    }
     notifyListeners();
-    return true;
+
+    if (_useFirebase) {
+      unawaited(_bookingsCol.doc(bookingId).update({'status': newStatus.name}));
+      return true;
+    }
+    return index != -1;
   }
 
   bool cancelBooking(String bookingId) {
@@ -245,19 +343,29 @@ class BookingService extends ChangeNotifier {
   }
 
   void blockSlot(String cafeId, DateTime date, String timeSlot, String reason) {
-    _blockedSlots.add(BlockedSlot(
-      id: 'block_${DateTime.now().millisecondsSinceEpoch}',
+    final blockId = 'block_${DateTime.now().millisecondsSinceEpoch}';
+    final block = BlockedSlot(
+      id: blockId,
       cafeId: cafeId,
       date: date,
       timeSlot: timeSlot,
       reason: reason,
-    ));
+    );
+    _blockedSlots.add(block);
     notifyListeners();
+
+    if (_useFirebase) {
+      unawaited(_blockedCol.doc(blockId).set(block.toMap()));
+    }
   }
 
   void unblockSlot(String blockId) {
     _blockedSlots.removeWhere((s) => s.id == blockId);
     notifyListeners();
+
+    if (_useFirebase) {
+      unawaited(_blockedCol.doc(blockId).delete());
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -271,18 +379,30 @@ class BookingService extends ChangeNotifier {
   void createPassOffering(CoffeePassOffering offering) {
     _passOfferings.insert(0, offering);
     notifyListeners();
+
+    if (_useFirebase) {
+      unawaited(_offeringsCol.doc(offering.id).set(offering.toMap()));
+    }
   }
 
   void updatePassOffering(CoffeePassOffering updated) {
     final index = _passOfferings.indexWhere((p) => p.id == updated.id);
     if (index != -1) {
       _passOfferings[index] = updated;
-      notifyListeners();
+    }
+    notifyListeners();
+
+    if (_useFirebase) {
+      unawaited(_offeringsCol.doc(updated.id).set(updated.toMap(), SetOptions(merge: true)));
     }
   }
 
   void deletePassOffering(String offeringId) {
     _passOfferings.removeWhere((p) => p.id == offeringId);
     notifyListeners();
+
+    if (_useFirebase) {
+      unawaited(_offeringsCol.doc(offeringId).delete());
+    }
   }
 }

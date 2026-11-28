@@ -21,4 +21,33 @@ class CafeMenuItem {
   });
 
   String get formattedPrice => '${priceBHD.toStringAsFixed(3)} BHD';
+
+  Map<String, Object?> toMap() {
+    return {
+      'id': id,
+      'name': name,
+      'category': category,
+      'priceBHD': priceBHD,
+      'description': description,
+      'beanOrigin': beanOrigin,
+      'tastingNotes': tastingNotes,
+      'imageUrl': imageUrl,
+    };
+  }
+
+  factory CafeMenuItem.fromMap(Map<String, Object?> map) {
+    return CafeMenuItem(
+      id: map['id'] as String? ?? '',
+      name: map['name'] as String? ?? '',
+      category: map['category'] as String? ?? 'Signature Drinks',
+      priceBHD: (map['priceBHD'] as num?)?.toDouble() ?? 0.0,
+      description: map['description'] as String? ?? '',
+      beanOrigin: map['beanOrigin'] as String? ?? '',
+      tastingNotes: (map['tastingNotes'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const <String>[],
+      imageUrl: map['imageUrl'] as String? ?? '',
+    );
+  }
 }

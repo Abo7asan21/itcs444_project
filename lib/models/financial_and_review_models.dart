@@ -1,4 +1,12 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+
+DateTime _parseFirestoreDate(dynamic raw) {
+  if (raw is Timestamp) return raw.toDate();
+  if (raw is DateTime) return raw;
+  if (raw is String) return DateTime.tryParse(raw) ?? DateTime.now();
+  return DateTime.now();
+}
 
 /// Payment status for cafe operational expenses and supplier invoices.
 enum ExpenseStatus {
@@ -34,6 +42,7 @@ extension ExpenseStatusExtension on ExpenseStatus {
 /// Represents an operational expense or supplier invoice for a cafe branch.
 class ExpenseTransaction {
   final String id;
+  final String cafeId;
   final String title;
   final double amountBHD;
   final String category;
@@ -43,6 +52,7 @@ class ExpenseTransaction {
 
   const ExpenseTransaction({
     required this.id,
+    this.cafeId = 'cafe_seef_01',
     required this.title,
     required this.amountBHD,
     required this.category,
@@ -60,6 +70,7 @@ class ExpenseTransaction {
 
   ExpenseTransaction copyWith({
     String? id,
+    String? cafeId,
     String? title,
     double? amountBHD,
     String? category,
@@ -69,12 +80,45 @@ class ExpenseTransaction {
   }) {
     return ExpenseTransaction(
       id: id ?? this.id,
+      cafeId: cafeId ?? this.cafeId,
       title: title ?? this.title,
       amountBHD: amountBHD ?? this.amountBHD,
       category: category ?? this.category,
       status: status ?? this.status,
       date: date ?? this.date,
       invoiceNumber: invoiceNumber ?? this.invoiceNumber,
+    );
+  }
+
+  Map<String, Object?> toMap() {
+    return {
+      'id': id,
+      'cafeId': cafeId,
+      'title': title,
+      'amountBHD': amountBHD,
+      'category': category,
+      'status': status.name,
+      'date': Timestamp.fromDate(date),
+      'invoiceNumber': invoiceNumber,
+    };
+  }
+
+  factory ExpenseTransaction.fromMap(Map<String, dynamic> map, {String? docId}) {
+    final statusName = map['status'] as String? ?? 'pending';
+    final parsedStatus = ExpenseStatus.values.firstWhere(
+      (s) => s.name == statusName,
+      orElse: () => ExpenseStatus.pending,
+    );
+
+    return ExpenseTransaction(
+      id: docId ?? (map['id'] as String? ?? ''),
+      cafeId: map['cafeId'] as String? ?? 'cafe_seef_01',
+      title: map['title'] as String? ?? '',
+      amountBHD: (map['amountBHD'] as num?)?.toDouble() ?? 0.0,
+      category: map['category'] as String? ?? 'Coffee Beans',
+      status: parsedStatus,
+      date: _parseFirestoreDate(map['date']),
+      invoiceNumber: map['invoiceNumber'] as String? ?? '',
     );
   }
 }
@@ -123,6 +167,43 @@ class CafeReview {
   String get formattedDate {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return '${months[date.month - 1]} ${date.day}, ${date.year}';
+  }
+
+  Map<String, Object?> toMap() {
+    return {
+      'id': id,
+      'cafeId': cafeId,
+      'customerName': customerName,
+      'customerAvatar': customerAvatar,
+      'date': Timestamp.fromDate(date),
+      'overallRating': overallRating,
+      'coffeeQualityRating': coffeeQualityRating,
+      'wifiRating': wifiRating,
+      'studyVibeRating': studyVibeRating,
+      'valueForMoneyRating': valueForMoneyRating,
+      'comment': comment,
+      'photoUrls': photoUrls,
+    };
+  }
+
+  factory CafeReview.fromMap(Map<String, dynamic> map, {String? docId}) {
+    return CafeReview(
+      id: docId ?? (map['id'] as String? ?? ''),
+      cafeId: map['cafeId'] as String? ?? '',
+      customerName: map['customerName'] as String? ?? '',
+      customerAvatar: map['customerAvatar'] as String? ?? '',
+      date: _parseFirestoreDate(map['date']),
+      overallRating: (map['overallRating'] as num?)?.toDouble() ?? 5.0,
+      coffeeQualityRating: (map['coffeeQualityRating'] as num?)?.toDouble() ?? 5.0,
+      wifiRating: (map['wifiRating'] as num?)?.toDouble() ?? 5.0,
+      studyVibeRating: (map['studyVibeRating'] as num?)?.toDouble() ?? 5.0,
+      valueForMoneyRating: (map['valueForMoneyRating'] as num?)?.toDouble() ?? 5.0,
+      comment: map['comment'] as String? ?? '',
+      photoUrls: (map['photoUrls'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const <String>[],
+    );
   }
 }
 

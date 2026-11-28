@@ -27,8 +27,12 @@ class _BaristaSessionWorkflowViewState extends State<BaristaSessionWorkflowView>
     return ListenableBuilder(
       listenable: _lifecycleService,
       builder: (context, _) {
-        final allSessions = _lifecycleService.getSessionsForCafe(widget.cafeId);
-        final completedToday = _lifecycleService.getCompletedSessionsCountForCafe(widget.cafeId);
+        return StreamBuilder<List<BaristaServiceSession>>(
+          stream: _lifecycleService.streamSessionsForCafe(widget.cafeId),
+          initialData: _lifecycleService.getSessionsForCafe(widget.cafeId),
+          builder: (context, snapshot) {
+            final allSessions = snapshot.data ?? const <BaristaServiceSession>[];
+            final completedToday = _lifecycleService.getCompletedSessionsCountForCafe(widget.cafeId);
 
         final filteredSessions = allSessions.where((s) {
           if (_selectedFilter == 'All') return true;
@@ -179,6 +183,8 @@ class _BaristaSessionWorkflowViewState extends State<BaristaSessionWorkflowView>
                 const SizedBox(height: 12),
               ],
           ],
+        );
+          },
         );
       },
     );

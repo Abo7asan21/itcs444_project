@@ -406,8 +406,15 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
     return ListenableBuilder(
       listenable: lifecycleService,
       builder: (context, _) {
-        final passes = lifecycleService.getPassesForCustomer(customerName);
-        final totalRemaining = passes.fold<int>(0, (sum, p) => sum + p.remainingCups);
+        return StreamBuilder<List<CustomerPassSubscription>>(
+          stream: lifecycleService.streamPassesForCustomer(
+            userId: user?.id,
+            customerName: customerName,
+          ),
+          initialData: lifecycleService.getPassesForCustomer(customerName),
+          builder: (context, snapshot) {
+            final passes = snapshot.data ?? const <CustomerPassSubscription>[];
+            final totalRemaining = passes.fold<int>(0, (sum, p) => sum + p.remainingCups);
 
         return Card(
           elevation: 1.5,
@@ -474,6 +481,8 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
               ),
             ),
           ),
+        );
+          },
         );
       },
     );
@@ -597,7 +606,11 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
       listenable: bookingService,
       builder: (context, _) {
         final customerName = user?.name ?? 'Salem Al-Haddad';
-        final bookings = bookingService.getBookingsForCustomer(customerName);
+        return StreamBuilder<List<TableBooking>>(
+          stream: bookingService.streamBookingsForCustomer(customerName),
+          initialData: bookingService.getBookingsForCustomer(customerName),
+          builder: (context, snapshot) {
+            final bookings = snapshot.data ?? const <TableBooking>[];
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -650,6 +663,8 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                 const SizedBox(height: 10),
               ],
           ],
+        );
+          },
         );
       },
     );

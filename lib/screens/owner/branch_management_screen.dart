@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/mock_coffee_data.dart';
 import '../../models/cafe_branch.dart';
 import '../../services/auth_service.dart';
+import '../../services/cafe_repository.dart';
 import '../../widgets/image_picker_bottom_sheet.dart';
 import '../../widgets/user_avatar.dart';
 
@@ -125,7 +126,7 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
       espressoPrice: espresso,
     );
 
-    MockCoffeeData.updateCafe(updatedCafe);
+    CafeRepository().updateCafe(updatedCafe);
     setState(() => _currentCafe = updatedCafe);
 
     // Also update owner profile record
@@ -551,7 +552,7 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                       final updatedImages = List<String>.from(_currentCafe.imageUrls)
                         ..insert(0, pickedPath);
                       final updatedCafe = _currentCafe.copyWith(imageUrls: updatedImages);
-                      MockCoffeeData.updateCafe(updatedCafe);
+                      CafeRepository().updateCafe(updatedCafe);
                       setState(() => _currentCafe = updatedCafe);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(

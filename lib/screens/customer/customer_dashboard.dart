@@ -4,6 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/mock_coffee_data.dart';
 import '../../models/cafe_branch.dart';
 import '../../services/auth_service.dart';
+import '../../services/cafe_repository.dart';
 import '../../services/comparison_service.dart';
 import '../../widgets/shimmer_loading_skeleton.dart';
 import '../../widgets/user_avatar.dart';
@@ -143,9 +144,14 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
     return AnimatedBuilder(
       animation: _comparisonService,
       builder: (context, _) {
-        final criteria = _comparisonService.filterCriteria;
-        final filteredCafes = _comparisonService.applyFilters(MockCoffeeData.mockCafes);
-        final activeFiltersCount = criteria.activeRuleCount;
+        return StreamBuilder<List<CafeBranch>>(
+          stream: CafeRepository().getCafesStream(),
+          initialData: MockCoffeeData.mockCafes,
+          builder: (context, cafeSnap) {
+            final allCafes = cafeSnap.data ?? MockCoffeeData.mockCafes;
+            final criteria = _comparisonService.filterCriteria;
+            final filteredCafes = _comparisonService.applyFilters(allCafes);
+            final activeFiltersCount = criteria.activeRuleCount;
 
         return RefreshIndicator(
           color: AppTheme.primaryCaramel,
@@ -353,6 +359,8 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
               ],
           ],
         ),
+        );
+          },
         );
       },
     );

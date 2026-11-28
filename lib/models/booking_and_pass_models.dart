@@ -1,4 +1,12 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+
+DateTime _parseBookingDate(dynamic raw) {
+  if (raw is Timestamp) return raw.toDate();
+  if (raw is DateTime) return raw;
+  if (raw is String) return DateTime.tryParse(raw) ?? DateTime.now();
+  return DateTime.now();
+}
 
 /// Status of a table reservation at a specialty cafe.
 enum BookingStatus {
@@ -100,6 +108,43 @@ class TableBooking {
       status: status ?? this.status,
     );
   }
+
+  Map<String, Object?> toMap() {
+    return {
+      'id': id,
+      'cafeId': cafeId,
+      'cafeName': cafeName,
+      'customerName': customerName,
+      'customerPhone': customerPhone,
+      'bookingDate': Timestamp.fromDate(bookingDate),
+      'timeSlot': timeSlot,
+      'guestCount': guestCount,
+      'seatingZone': seatingZone,
+      'status': status.name,
+      'createdAt': FieldValue.serverTimestamp(),
+    };
+  }
+
+  factory TableBooking.fromMap(Map<String, dynamic> map, {String? docId}) {
+    final statusName = map['status'] as String? ?? 'confirmed';
+    final parsedStatus = BookingStatus.values.firstWhere(
+      (s) => s.name == statusName,
+      orElse: () => BookingStatus.confirmed,
+    );
+
+    return TableBooking(
+      id: docId ?? (map['id'] as String? ?? ''),
+      cafeId: map['cafeId'] as String? ?? '',
+      cafeName: map['cafeName'] as String? ?? '',
+      customerName: map['customerName'] as String? ?? '',
+      customerPhone: map['customerPhone'] as String? ?? '',
+      bookingDate: _parseBookingDate(map['bookingDate']),
+      timeSlot: map['timeSlot'] as String? ?? '',
+      guestCount: (map['guestCount'] as num?)?.toInt() ?? 1,
+      seatingZone: map['seatingZone'] as String? ?? '',
+      status: parsedStatus,
+    );
+  }
 }
 
 /// Represents a subscription coffee pass offering configured by a cafe owner.
@@ -143,6 +188,30 @@ class CoffeePassOffering {
       description: description ?? this.description,
     );
   }
+
+  Map<String, Object?> toMap() {
+    return {
+      'id': id,
+      'cafeId': cafeId,
+      'passTitle': passTitle,
+      'totalCups': totalCups,
+      'priceBHD': priceBHD,
+      'validityDays': validityDays,
+      'description': description,
+    };
+  }
+
+  factory CoffeePassOffering.fromMap(Map<String, dynamic> map, {String? docId}) {
+    return CoffeePassOffering(
+      id: docId ?? (map['id'] as String? ?? ''),
+      cafeId: map['cafeId'] as String? ?? '',
+      passTitle: map['passTitle'] as String? ?? '',
+      totalCups: (map['totalCups'] as num?)?.toInt() ?? 10,
+      priceBHD: (map['priceBHD'] as num?)?.toDouble() ?? 0.0,
+      validityDays: (map['validityDays'] as num?)?.toInt() ?? 30,
+      description: map['description'] as String? ?? '',
+    );
+  }
 }
 
 /// Represents a time slot intentionally blocked by cafe baristas.
@@ -170,5 +239,25 @@ class BlockedSlot {
     if (diff == 0) return 'Today';
     if (diff == 1) return 'Tomorrow';
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  Map<String, Object?> toMap() {
+    return {
+      'id': id,
+      'cafeId': cafeId,
+      'date': Timestamp.fromDate(date),
+      'timeSlot': timeSlot,
+      'reason': reason,
+    };
+  }
+
+  factory BlockedSlot.fromMap(Map<String, dynamic> map, {String? docId}) {
+    return BlockedSlot(
+      id: docId ?? (map['id'] as String? ?? ''),
+      cafeId: map['cafeId'] as String? ?? '',
+      date: _parseBookingDate(map['date']),
+      timeSlot: map['timeSlot'] as String? ?? '',
+      reason: map['reason'] as String? ?? '',
+    );
   }
 }

@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import '../data/mock_coffee_data.dart';
 import '../models/cafe_branch.dart';
+import 'auth_service.dart';
 
 /// Represents a user-saved collection of cafes for side-by-side comparison.
 class SavedComparisonList {
@@ -31,6 +35,29 @@ class SavedComparisonList {
       cafeIds: cafeIds ?? this.cafeIds,
       createdAt: createdAt ?? this.createdAt,
       description: description ?? this.description,
+    );
+  }
+
+  Map<String, Object?> toMap() {
+    return {
+      'id': id,
+      'title': title,
+      'cafeIds': cafeIds,
+      'createdAt': createdAt.toIso8601String(),
+      'description': description,
+    };
+  }
+
+  factory SavedComparisonList.fromMap(Map<String, dynamic> map) {
+    return SavedComparisonList(
+      id: map['id'] as String? ?? '',
+      title: map['title'] as String? ?? '',
+      cafeIds: (map['cafeIds'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const <String>[],
+      createdAt: DateTime.tryParse(map['createdAt'] as String? ?? '') ?? DateTime.now(),
+      description: map['description'] as String?,
     );
   }
 }
@@ -139,15 +166,20 @@ class ComparisonService extends ChangeNotifier {
     ]);
   }
 
-  /// Resolved CafeBranch models for currently selected IDs
-  List<CafeBranch> get selectedCafes {
+  /// Resolved CafeBranch models for currently selected IDs from a live cafe list
+  List<CafeBranch> resolveSelectedCafes(List<CafeBranch> allCafes) {
     final list = <CafeBranch>[];
     for (final id in _selectedCafeIds) {
-      final cafe = MockCoffeeData.getCafeById(id);
-      if (cafe != null) list.add(cafe);
+      final match = allCafes.where((c) => c.id == id);
+      if (match.isNotEmpty) {
+        list.add(match.first);
+      }
     }
     return list;
   }
+
+  /// Resolved CafeBranch models for currently selected IDs
+  List<CafeBranch> get selectedCafes => resolveSelectedCafes(MockCoffeeData.mockCafes);
 
   bool isCafeSelected(String cafeId) => _selectedCafeIds.contains(cafeId);
 
@@ -185,7 +217,7 @@ class ComparisonService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Saves current active comparison as a named list
+  /// Saves current active comparison as a named list & syncs to Firestore `users/{uid}`
   SavedComparisonList saveCurrentComparison(String title, [String? description]) {
     final newList = SavedComparisonList(
       id: 'saved_${DateTime.now().millisecondsSinceEpoch}',
@@ -196,6 +228,7 @@ class ComparisonService extends ChangeNotifier {
     );
     _savedLists.insert(0, newList);
     notifyListeners();
+    _syncSavedListsToFirestore();
     return newList;
   }
 
@@ -204,10 +237,26 @@ class ComparisonService extends ChangeNotifier {
     setComparisonPair(list.cafeIds);
   }
 
-  /// Deletes a saved list
+  /// Deletes a saved list & syncs to Firestore `users/{uid}`
   void deleteSavedList(String id) {
     _savedLists.removeWhere((item) => item.id == id);
     notifyListeners();
+    _syncSavedListsToFirestore();
+  }
+
+  void _syncSavedListsToFirestore() {
+    if (Firebase.apps.isEmpty) return;
+    final uid = AuthService().currentUser?.id;
+    if (uid == null || uid.isEmpty) return;
+
+    unawaited(
+      FirebaseFirestore.instance.collection('users').doc(uid).set(
+        {
+          'savedComparisonLists': _savedLists.map((l) => l.toMap()).toList(),
+        },
+        SetOptions(merge: true),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------------------

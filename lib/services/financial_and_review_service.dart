@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import '../data/mock_coffee_data.dart';
 import '../models/financial_and_review_models.dart';
 
 /// Reactive singleton service managing cafe financial analytics, operational
-/// expenses, and attribute-based customer reviews with photo galleries.
+/// expenses, and attribute-based customer reviews via Cloud Firestore streams
+/// (with an in-memory fallback for isolated widget/unit tests).
 class FinancialAndReviewService extends ChangeNotifier {
   static final FinancialAndReviewService _instance = FinancialAndReviewService._internal();
   factory FinancialAndReviewService() => _instance;
@@ -11,6 +15,13 @@ class FinancialAndReviewService extends ChangeNotifier {
   FinancialAndReviewService._internal() {
     _seedInitialData();
   }
+
+  bool get _useFirebase => Firebase.apps.isNotEmpty;
+
+  CollectionReference<Map<String, dynamic>> get _expensesCol =>
+      FirebaseFirestore.instance.collection('expenses');
+  CollectionReference<Map<String, dynamic>> get _reviewsCol =>
+      FirebaseFirestore.instance.collection('reviews');
 
   // Financial Metrics
   final double totalGrossRevenue = 2845.500;
@@ -55,7 +66,6 @@ class FinancialAndReviewService extends ChangeNotifier {
   ];
 
   void _seedInitialData() {
-    // 6-Month Revenue History (Jun to Nov 2026)
     _monthlyRevenue.addAll(const [
       MonthlyRevenuePoint(month: 'Jun', revenueBHD: 1890.000),
       MonthlyRevenuePoint(month: 'Jul', revenueBHD: 2045.250),
@@ -65,10 +75,10 @@ class FinancialAndReviewService extends ChangeNotifier {
       MonthlyRevenuePoint(month: 'Nov', revenueBHD: 2845.500),
     ]);
 
-    // Pre-seeded operational expenses from brief
     _expenses.addAll([
       ExpenseTransaction(
         id: 'exp_01',
+        cafeId: 'cafe_seef_01',
         title: 'Specialty Green Beans (Ethiopia Guji & Colombia Huila)',
         amountBHD: 450.000,
         category: 'Coffee Beans',
@@ -78,6 +88,7 @@ class FinancialAndReviewService extends ChangeNotifier {
       ),
       ExpenseTransaction(
         id: 'exp_02',
+        cafeId: 'cafe_seef_01',
         title: 'Fresh Jersey & Barista Oat Milk Supply',
         amountBHD: 185.000,
         category: 'Dairy & Milk',
@@ -87,6 +98,7 @@ class FinancialAndReviewService extends ChangeNotifier {
       ),
       ExpenseTransaction(
         id: 'exp_03',
+        cafeId: 'cafe_seef_01',
         title: 'Eco Takeaway Cups & Roastery Packaging',
         amountBHD: 120.000,
         category: 'Packaging',
@@ -96,7 +108,6 @@ class FinancialAndReviewService extends ChangeNotifier {
       ),
     ]);
 
-    // Pre-seeded attribute-based reviews for Roast Craft & The Dot
     _reviews.addAll([
       CafeReview(
         id: 'rev_01',
@@ -171,10 +182,42 @@ class FinancialAndReviewService extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
+  // Real-Time Firestore Streams
+  // ---------------------------------------------------------------------------
+
+  Stream<List<ExpenseTransaction>> streamExpensesForCafe(String cafeId) {
+    if (!_useFirebase) {
+      return Stream<List<ExpenseTransaction>>.value(
+        _expenses.where((e) => e.cafeId == cafeId).toList(),
+      );
+    }
+    return _expensesCol.where('cafeId', isEqualTo: cafeId).snapshots().map((snap) {
+      final list = snap.docs
+          .map((d) => ExpenseTransaction.fromMap(d.data(), docId: d.id))
+          .toList();
+      list.sort((a, b) => b.date.compareTo(a.date));
+      return list;
+    });
+  }
+
+  Stream<List<CafeReview>> streamReviewsForCafe(String cafeId) {
+    if (!_useFirebase) {
+      return Stream<List<CafeReview>>.value(getReviewsForCafe(cafeId));
+    }
+    return _reviewsCol.where('cafeId', isEqualTo: cafeId).snapshots().map((snap) {
+      final list = snap.docs
+          .map((d) => CafeReview.fromMap(d.data(), docId: d.id))
+          .toList();
+      list.sort((a, b) => b.date.compareTo(a.date));
+      return list;
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Expenses CRUD & Analytics
   // ---------------------------------------------------------------------------
 
-  double get totalExpensesBHD => _expenses.fold(0.0, (sum, e) => sum + e.amountBHD);
+  double get totalExpensesBHD => _expenses.fold(0.0, (total, e) => total + e.amountBHD);
 
   double get netProfitBHD => totalGrossRevenue - totalExpensesBHD;
 
@@ -188,13 +231,21 @@ class FinancialAndReviewService extends ChangeNotifier {
   void addExpense(ExpenseTransaction expense) {
     _expenses.insert(0, expense);
     notifyListeners();
+
+    if (_useFirebase) {
+      unawaited(_expensesCol.doc(expense.id).set(expense.toMap()));
+    }
   }
 
   void updateExpenseStatus(String expenseId, ExpenseStatus newStatus) {
     final index = _expenses.indexWhere((e) => e.id == expenseId);
     if (index != -1) {
       _expenses[index] = _expenses[index].copyWith(status: newStatus);
-      notifyListeners();
+    }
+    notifyListeners();
+
+    if (_useFirebase) {
+      unawaited(_expensesCol.doc(expenseId).update({'status': newStatus.name}));
     }
   }
 
@@ -206,8 +257,10 @@ class FinancialAndReviewService extends ChangeNotifier {
     return _reviews.where((r) => r.cafeId == cafeId).toList();
   }
 
-  CafeRatingSummary getCafeRatingSummary(String cafeId) {
-    final cafeReviews = getReviewsForCafe(cafeId);
+  static CafeRatingSummary computeRatingSummary(
+    String cafeId,
+    List<CafeReview> cafeReviews,
+  ) {
     if (cafeReviews.isEmpty) {
       final cafe = MockCoffeeData.getCafeById(cafeId);
       final base = cafe?.rating ?? 4.7;
@@ -246,19 +299,31 @@ class FinancialAndReviewService extends ChangeNotifier {
     );
   }
 
+  CafeRatingSummary getCafeRatingSummary(String cafeId) {
+    return computeRatingSummary(cafeId, getReviewsForCafe(cafeId));
+  }
+
   void addReview(CafeReview newReview) {
     _reviews.insert(0, newReview);
 
-    // Recalculate and sync the cafe's main rating in MockCoffeeData
     final summary = getCafeRatingSummary(newReview.cafeId);
+    final updatedRating = double.parse(summary.overall.toStringAsFixed(1));
     final cafeIndex = MockCoffeeData.mockCafes.indexWhere((c) => c.id == newReview.cafeId);
     if (cafeIndex != -1) {
       final existingCafe = MockCoffeeData.mockCafes[cafeIndex];
-      MockCoffeeData.mockCafes[cafeIndex] = existingCafe.copyWith(
-        rating: double.parse(summary.overall.toStringAsFixed(1)),
-      );
+      MockCoffeeData.mockCafes[cafeIndex] = existingCafe.copyWith(rating: updatedRating);
     }
 
     notifyListeners();
+
+    if (_useFirebase) {
+      unawaited(_reviewsCol.doc(newReview.id).set(newReview.toMap()));
+      unawaited(
+        FirebaseFirestore.instance
+            .collection('cafes')
+            .doc(newReview.cafeId)
+            .update({'rating': updatedRating}),
+      );
+    }
   }
 }

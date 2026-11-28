@@ -54,15 +54,30 @@ class _CustomerPassesScreenState extends State<CustomerPassesScreen> with Single
       body: ListenableBuilder(
         listenable: Listenable.merge([_passService, _bookingService]),
         builder: (context, _) {
-          final myPasses = _passService.getPassesForCustomer(customerName);
-          final availableOfferings = _bookingService.allPassOfferings;
+          return StreamBuilder<List<CustomerPassSubscription>>(
+            stream: _passService.streamPassesForCustomer(
+              userId: user?.id,
+              customerName: customerName,
+            ),
+            initialData: _passService.getPassesForCustomer(customerName),
+            builder: (context, passesSnap) {
+              return StreamBuilder<List<CoffeePassOffering>>(
+                stream: _bookingService.streamAllPassOfferings(),
+                initialData: _bookingService.allPassOfferings,
+                builder: (context, offeringsSnap) {
+                  final myPasses = passesSnap.data ?? const <CustomerPassSubscription>[];
+                  final availableOfferings = offeringsSnap.data ?? const <CoffeePassOffering>[];
 
-          return TabBarView(
-            controller: _tabController,
-            children: [
-              _buildMyPassesTab(context, theme, myPasses),
-              _buildBrowseBundlesTab(context, theme, availableOfferings, user),
-            ],
+                  return TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildMyPassesTab(context, theme, myPasses),
+                      _buildBrowseBundlesTab(context, theme, availableOfferings, user),
+                    ],
+                  );
+                },
+              );
+            },
           );
         },
       ),

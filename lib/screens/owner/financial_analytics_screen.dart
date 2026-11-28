@@ -46,8 +46,22 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
       body: ListenableBuilder(
         listenable: _service,
         builder: (context, _) {
-          final filteredExpenses = _service.getFilteredExpenses(_selectedStatusFilter);
-          final monthlyPoints = _service.monthlyRevenue;
+          return StreamBuilder<List<ExpenseTransaction>>(
+            stream: _service.streamExpensesForCafe('cafe_seef_01'),
+            initialData: _service.allExpenses,
+            builder: (context, snapshot) {
+              final allCafeExpenses = snapshot.data ?? _service.allExpenses;
+              final liveTotalExpenses = allCafeExpenses.fold<double>(
+                0.0,
+                (total, e) => total + e.amountBHD,
+              );
+              final liveNetProfit = _service.totalGrossRevenue - liveTotalExpenses;
+              final filteredExpenses = _selectedStatusFilter == 'All'
+                  ? allCafeExpenses
+                  : allCafeExpenses
+                      .where((e) => e.status.displayName.toLowerCase() == _selectedStatusFilter.toLowerCase())
+                      .toList();
+              final monthlyPoints = _service.monthlyRevenue;
 
           return SingleChildScrollView(
             padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 96),
@@ -55,7 +69,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 1. Revenue Summary Header
-                _buildRevenueSummaryHeader(context),
+                _buildRevenueSummaryHeader(context, liveNetProfit),
                 const SizedBox(height: 14),
 
                 // 3 Breakdown Cards
@@ -109,7 +123,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
                       ),
                     ),
                     Text(
-                      'Total: ${_service.totalExpensesBHD.toStringAsFixed(3)} BHD',
+                      'Total: ${_formatBHD(liveTotalExpenses)}',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -170,6 +184,8 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
               ],
             ),
           );
+            },
+          );
         },
       ),
     );
@@ -185,7 +201,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
     return '$intPart.${parts[1]} BHD';
   }
 
-  Widget _buildRevenueSummaryHeader(BuildContext context) {
+  Widget _buildRevenueSummaryHeader(BuildContext context, double liveNetProfit) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -263,7 +279,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Est. Net Profit: ${_formatBHD(_service.netProfitBHD)}',
+            'Est. Net Profit: ${_formatBHD(liveNetProfit)}',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.8),
               fontSize: 12,

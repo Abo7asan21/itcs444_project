@@ -31,11 +31,23 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
     return ListenableBuilder(
       listenable: _bookingService,
       builder: (context, _) {
-        final allBookings = _bookingService.getBookingsForCafe(widget.cafeId);
-        final blockedSlots = _bookingService.allBlockedSlots
-            .where((s) => s.cafeId == widget.cafeId)
-            .toList();
-        final passOfferings = _bookingService.getPassOfferingsForCafe(widget.cafeId);
+        return StreamBuilder<List<TableBooking>>(
+          stream: _bookingService.streamBookingsForCafe(widget.cafeId),
+          initialData: _bookingService.getBookingsForCafe(widget.cafeId),
+          builder: (context, bookingsSnap) {
+            return StreamBuilder<List<BlockedSlot>>(
+              stream: _bookingService.streamBlockedSlotsForCafe(widget.cafeId),
+              initialData: _bookingService.allBlockedSlots
+                  .where((s) => s.cafeId == widget.cafeId)
+                  .toList(),
+              builder: (context, blockedSnap) {
+                return StreamBuilder<List<CoffeePassOffering>>(
+                  stream: _bookingService.streamPassOfferingsForCafe(widget.cafeId),
+                  initialData: _bookingService.getPassOfferingsForCafe(widget.cafeId),
+                  builder: (context, offeringsSnap) {
+                    final allBookings = bookingsSnap.data ?? const <TableBooking>[];
+                    final blockedSlots = blockedSnap.data ?? const <BlockedSlot>[];
+                    final passOfferings = offeringsSnap.data ?? const <CoffeePassOffering>[];
 
         // Filter bookings
         final filteredBookings = allBookings.where((b) {
@@ -310,6 +322,12 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
               ],
             ],
           ),
+        );
+                  },
+                );
+              },
+            );
+          },
         );
       },
     );
