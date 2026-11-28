@@ -47,6 +47,28 @@ class CafeReviewsScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Hero Cafe Banner Image
+                Hero(
+                  tag: 'cafe_image_${cafe.id}',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: Image.network(
+                        cafe.primaryImageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, error, stack) => Container(
+                          color: AppTheme.accentFroth,
+                          child: const Center(
+                            child: Icon(Icons.coffee, size: 40, color: AppTheme.primaryCaramel),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
                 // 1. Overall & 4-Attribute Rating Header
                 _buildAttributeHeaderCard(summary),
                 const SizedBox(height: 20),

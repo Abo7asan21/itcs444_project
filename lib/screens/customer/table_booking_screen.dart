@@ -4,6 +4,7 @@ import '../../models/booking_and_pass_models.dart';
 import '../../models/cafe_branch.dart';
 import '../../services/auth_service.dart';
 import '../../services/booking_service.dart';
+import '../../widgets/animated_success_dialog.dart';
 
 /// Interactive Table Booking Screen for customers to reserve study booths or tables.
 class TableBookingScreen extends StatefulWidget {
@@ -92,53 +93,18 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
       seatingZone: _selectedZone,
     );
 
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: Color(0xFFE8F5E9),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.check_circle_rounded, color: AppTheme.successGreen, size: 48),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Table Reserved!',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.deepEspresso),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Your reservation at ${widget.cafe.name} has been confirmed.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-            ),
-            const Divider(height: 24),
-            _buildConfirmationRow('Date', booking.formattedDate),
-            _buildConfirmationRow('Time', booking.timeSlot),
-            _buildConfirmationRow('Zone', booking.seatingZone),
-            _buildConfirmationRow('Party', '$_guestCount Guests'),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size.fromHeight(44),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () {
-                Navigator.pop(ctx); // Close dialog
-                Navigator.pop(context); // Return from booking screen
-              },
-              child: const Text('Done'),
-            ),
-          ],
-        ),
-      ),
+    showAnimatedSuccessDialog(
+      context,
+      title: 'Table Reserved!',
+      message: 'Your reservation at ${widget.cafe.name} has been confirmed.',
+      buttonText: 'Done',
+      details: [
+        _buildConfirmationRow('Date', booking.formattedDate),
+        _buildConfirmationRow('Time', booking.timeSlot),
+        _buildConfirmationRow('Zone', booking.seatingZone),
+        _buildConfirmationRow('Party', '$_guestCount Guests'),
+      ],
+      onConfirmed: () => Navigator.pop(context),
     );
   }
 

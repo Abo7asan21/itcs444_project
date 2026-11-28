@@ -4,6 +4,8 @@ import '../../models/booking_and_pass_models.dart';
 import '../../services/auth_service.dart';
 import '../../services/booking_service.dart';
 import '../../services/pass_lifecycle_service.dart';
+import '../../widgets/animated_counter_text.dart';
+import '../../widgets/animated_success_dialog.dart';
 
 class CustomerPassesScreen extends StatefulWidget {
   const CustomerPassesScreen({super.key});
@@ -153,8 +155,10 @@ class _CustomerPassesScreenState extends State<CustomerPassesScreen> with Single
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        '$totalCupsAvailable Cups Available to Redeem',
+                      AnimatedCounterText(
+                        targetValue: totalCupsAvailable.toDouble(),
+                        suffix: ' Cups Available to Redeem',
+                        duration: const Duration(milliseconds: 900),
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -609,12 +613,11 @@ class _CustomerPassesScreenState extends State<CustomerPassesScreen> with Single
                       drinkChoice: selectedDrink,
                     );
                     Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Redemption requested ($code) for $selectedDrink!'),
-                        backgroundColor: AppTheme.successGreen,
-                        behavior: SnackBarBehavior.floating,
-                      ),
+                    showAnimatedSuccessDialog(
+                      context,
+                      title: 'Cup Request Sent!',
+                      message: 'Show code $code to the barista for your $selectedDrink.',
+                      autoDismiss: true,
                     );
                   },
                 ),

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/mock_coffee_data.dart';
 import '../../models/cafe_branch.dart';
 import '../../services/auth_service.dart';
 import '../../services/comparison_service.dart';
+import '../../widgets/shimmer_loading_skeleton.dart';
 import 'cafe_reviews_screen.dart';
 import 'search_filter_sheet.dart';
 import 'table_booking_screen.dart';
@@ -95,15 +97,36 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
   final ComparisonService _comparisonService = ComparisonService();
   final TextEditingController _searchController = TextEditingController();
   final List<String> _filterAreas = ['All', 'Seef', 'Adliya', 'Saar', 'Zallaq'];
+  bool _isLoading = true;
+  Timer? _shimmerTimer;
 
   @override
   void initState() {
     super.initState();
     _searchController.text = _comparisonService.filterCriteria.searchQuery;
+    _startShimmerTimer();
+  }
+
+  void _startShimmerTimer() {
+    _shimmerTimer?.cancel();
+    _shimmerTimer = Timer(const Duration(milliseconds: 800), () {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    });
+  }
+
+  Future<void> _handleRefresh() async {
+    setState(() => _isLoading = true);
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
   }
 
   @override
   void dispose() {
+    _shimmerTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -113,6 +136,7 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
     final auth = AuthService();
     final user = auth.currentUser ?? MockCoffeeData.sampleCustomer;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return AnimatedBuilder(
       animation: _comparisonService,
@@ -121,9 +145,12 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
         final filteredCafes = _comparisonService.applyFilters(MockCoffeeData.mockCafes);
         final activeFiltersCount = criteria.activeRuleCount;
 
-        return ListView(
-          padding: const EdgeInsets.only(left: 16, right: 16, top: 12, bottom: 80),
-          children: [
+        return RefreshIndicator(
+          color: AppTheme.primaryCaramel,
+          onRefresh: _handleRefresh,
+          child: ListView(
+            padding: const EdgeInsets.only(left: 16, right: 16, top: 12, bottom: 80),
+            children: [
             // Explorer Profile Header Card
             _buildProfileBanner(context, user),
             const SizedBox(height: 16),
@@ -132,33 +159,55 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
             Row(
               children: [
                 Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppTheme.warmBorder),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (query) => _comparisonService.updateSearchQuery(query),
+                    style: TextStyle(
+                      color: isDark ? AppTheme.creamOatMilk : AppTheme.darkRoast,
+                      fontSize: 14,
                     ),
-                    child: TextField(
-                      controller: _searchController,
-                      decoration: InputDecoration(
-                        hintText: 'Search cafes, areas, or brew styles...',
-                        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFFA59B91)),
-                        prefixIcon: const Icon(Icons.search_rounded, color: AppTheme.primaryCaramel, size: 20),
-                        suffixIcon: _searchController.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.clear, size: 16, color: AppTheme.textMuted),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  _comparisonService.updateSearchQuery('');
-                                },
-                              )
-                            : null,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: InputDecoration(
+                      hintText: 'Search cafes, areas, or brew styles...',
+                      hintStyle: TextStyle(
+                        color: isDark ? Colors.white38 : Colors.black38,
+                        fontSize: 13,
                       ),
-                      onChanged: (query) => _comparisonService.updateSearchQuery(query),
+                      prefixIcon: const Icon(Icons.search_rounded, color: AppTheme.primaryCaramel, size: 20),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: Icon(
+                                Icons.clear,
+                                size: 16,
+                                color: isDark ? Colors.white54 : AppTheme.textMuted,
+                              ),
+                              onPressed: () {
+                                _searchController.clear();
+                                _comparisonService.updateSearchQuery('');
+                              },
+                            )
+                          : null,
+                      filled: true,
+                      fillColor: isDark ? AppTheme.darkMocha : Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: isDark ? Colors.white24 : AppTheme.warmBorder,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: isDark ? Colors.white24 : AppTheme.warmBorder,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                          color: AppTheme.primaryCaramel,
+                          width: 1.5,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -172,14 +221,18 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
                     style: IconButton.styleFrom(
                       backgroundColor: activeFiltersCount > 0
                           ? AppTheme.primaryCaramel.withValues(alpha: 0.15)
-                          : Colors.white,
-                      side: const BorderSide(color: AppTheme.warmBorder),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          : (isDark ? AppTheme.darkMocha : Colors.white),
+                      side: BorderSide(
+                        color: isDark ? Colors.white24 : AppTheme.warmBorder,
+                      ),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       padding: const EdgeInsets.all(12),
                     ),
                     icon: Icon(
                       Icons.tune_rounded,
-                      color: activeFiltersCount > 0 ? AppTheme.primaryCaramel : AppTheme.deepEspresso,
+                      color: activeFiltersCount > 0
+                          ? AppTheme.primaryCaramel
+                          : (isDark ? AppTheme.creamOatMilk : AppTheme.deepEspresso),
                     ),
                     onPressed: () => SearchFilterSheet.show(context),
                   ),
@@ -209,8 +262,17 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
                       }
                     },
                     selectedColor: AppTheme.primaryCaramel,
+                    backgroundColor: isDark ? const Color(0xFF261B14) : const Color(0xFFF5EFEA),
+                    side: BorderSide(
+                      color: isSelected
+                          ? AppTheme.primaryCaramel
+                          : (isDark ? Colors.white24 : Colors.black12),
+                      width: 1.0,
+                    ),
                     labelStyle: TextStyle(
-                      color: isSelected ? Colors.white : AppTheme.deepEspresso,
+                      color: isSelected
+                          ? Colors.white
+                          : (isDark ? const Color(0xFFF9F6F0) : const Color(0xFF2B1704)),
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                       fontSize: 12,
                     ),
@@ -277,8 +339,10 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
             ),
             const SizedBox(height: 12),
 
-            // Cafe List or Empty State
-            if (filteredCafes.isEmpty)
+            // Cafe List, Shimmer Loading Skeleton, or Empty State
+            if (_isLoading)
+              const ShimmerCafeListSkeleton(itemCount: 2)
+            else if (filteredCafes.isEmpty)
               _buildEmptyFilterState(context)
             else
               for (final cafe in filteredCafes) ...[
@@ -286,6 +350,7 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
                 const SizedBox(height: 14),
               ],
           ],
+        ),
         );
       },
     );
@@ -382,18 +447,31 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Banner Image & Badges
+          // Banner Image & Badges (Hero transition to CafeReviewsScreen)
           Stack(
             children: [
-              AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Image.network(
-                  cafe.primaryImageUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (ctx, err, stack) => Container(
-                    color: AppTheme.accentFroth,
-                    child: const Center(
-                      child: Icon(Icons.coffee, size: 40, color: AppTheme.primaryCaramel),
+              GestureDetector(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CafeReviewsScreen(cafe: cafe),
+                    ),
+                  );
+                },
+                child: Hero(
+                  tag: 'cafe_image_${cafe.id}',
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Image.network(
+                      cafe.primaryImageUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (ctx, err, stack) => Container(
+                        color: AppTheme.accentFroth,
+                        child: const Center(
+                          child: Icon(Icons.coffee, size: 40, color: AppTheme.primaryCaramel),
+                        ),
+                      ),
                     ),
                   ),
                 ),

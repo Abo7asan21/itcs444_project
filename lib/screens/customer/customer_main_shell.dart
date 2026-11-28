@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
 import '../../services/comparison_service.dart';
+import '../../widgets/theme_toggle_button.dart';
 import 'cafe_comparison_screen.dart';
 import 'customer_dashboard.dart';
 import 'customer_passes_screen.dart';
@@ -73,23 +74,28 @@ class _CustomerMainShellState extends State<CustomerMainShell> {
               child: const Icon(Icons.explore_rounded, color: AppTheme.primaryCaramel, size: 20),
             ),
             const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'RoastRadar',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-                Text(
-                  _tabTitles[_currentIndex],
-                  style: const TextStyle(fontSize: 11, color: AppTheme.textMuted, fontWeight: FontWeight.w500),
-                ),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'RoastRadar',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    _tabTitles[_currentIndex],
+                    style: const TextStyle(fontSize: 11, color: AppTheme.textMuted, fontWeight: FontWeight.w500),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
         actions: [
+          const ThemeToggleButton(),
           IconButton(
             tooltip: 'My Coffee Passes & Cup Counter',
             icon: const Icon(Icons.confirmation_number_outlined, color: AppTheme.primaryCaramel),

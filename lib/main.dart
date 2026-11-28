@@ -4,6 +4,7 @@ import 'screens/auth/login_screen.dart';
 import 'screens/customer/customer_main_shell.dart';
 import 'screens/owner/owner_main_shell.dart';
 import 'services/auth_service.dart';
+import 'services/theme_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,11 +17,21 @@ class RoastRadarApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'RoastRadar Bahrain',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      home: const AuthGate(),
+    final themeService = ThemeService();
+
+    return ListenableBuilder(
+      listenable: themeService,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'RoastRadar Bahrain',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeService.themeMode,
+          themeAnimationDuration: const Duration(milliseconds: 350),
+          home: const AuthGate(),
+        );
+      },
     );
   }
 }

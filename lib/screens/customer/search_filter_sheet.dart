@@ -66,6 +66,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Material(
       color: Colors.white,
@@ -148,8 +149,17 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
                   label: Text(area),
                   selected: isSelected,
                   selectedColor: AppTheme.primaryCaramel,
+                  backgroundColor: isDark ? const Color(0xFF261B14) : const Color(0xFFF5EFEA),
+                  side: BorderSide(
+                    color: isSelected
+                        ? AppTheme.primaryCaramel
+                        : (isDark ? Colors.white24 : Colors.black12),
+                    width: 1.0,
+                  ),
                   labelStyle: TextStyle(
-                    color: isSelected ? Colors.white : AppTheme.deepEspresso,
+                    color: isSelected
+                        ? Colors.white
+                        : (isDark ? const Color(0xFFF9F6F0) : const Color(0xFF2B1704)),
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                   ),
                   onSelected: (selected) {

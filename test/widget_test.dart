@@ -17,6 +17,9 @@ import 'package:itcs444_project/services/booking_service.dart';
 import 'package:itcs444_project/services/comparison_service.dart';
 import 'package:itcs444_project/services/financial_and_review_service.dart';
 import 'package:itcs444_project/services/pass_lifecycle_service.dart';
+import 'package:itcs444_project/services/theme_service.dart';
+import 'package:itcs444_project/widgets/shimmer_loading_skeleton.dart';
+import 'package:itcs444_project/widgets/theme_toggle_button.dart';
 
 // Valid 1x1 transparent PNG
 final Uint8List _kTransparentImageBytes = base64Decode(
@@ -679,6 +682,11 @@ void main() {
     await tester.tap(sendToBaristaBtn);
     await tester.pumpAndSettle();
 
+    // Animated success dialog appears
+    expect(find.text('Cup Request Sent!'), findsOneWidget);
+    await tester.tap(find.text('Awesome!'));
+    await tester.pumpAndSettle();
+
     // Switch to Tab 2: Browse Pass Bundles
     await tester.tap(find.text('Browse Pass Bundles'));
     await tester.pumpAndSettle();
@@ -846,5 +854,42 @@ void main() {
     // Verify new review appears and count incremented
     expect(find.text('Amazing cold brew and super fast fiber Wi-Fi for studying!'), findsOneWidget);
     expect(FinancialAndReviewService().getReviewsForCafe(cafe.id).length, initialCount + 1);
+  });
+
+  testWidgets('Final Polish: Dark Theme toggle (Midnight Espresso) & Shimmer loading skeleton', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    ThemeService().setThemeMode(ThemeMode.light);
+
+    await tester.pumpWidget(const RoastRadarApp());
+    await tester.pumpAndSettle();
+
+    // Quick login as Customer (login() has a 400ms simulated delay)
+    final customerButton = find.text('Quick Login as Customer (Salem)');
+    await tester.ensureVisible(customerButton);
+    await tester.tap(customerButton);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byType(ShimmerCafeListSkeleton), findsOneWidget);
+
+    // Wait for 800ms shimmer timer to finish
+    await tester.pumpAndSettle();
+    expect(find.byType(ShimmerCafeListSkeleton), findsNothing);
+    expect(find.text('Roast Craft Coffee Roasters'), findsOneWidget);
+
+    // Toggle Dark Theme ("Midnight Espresso")
+    expect(ThemeService().isDarkMode, isFalse);
+    await tester.tap(find.byType(ThemeToggleButton));
+    await tester.pumpAndSettle();
+
+    expect(ThemeService().isDarkMode, isTrue);
+
+    // Toggle back to Light Mode
+    await tester.tap(find.byType(ThemeToggleButton));
+    await tester.pumpAndSettle();
+    expect(ThemeService().isDarkMode, isFalse);
   });
 }

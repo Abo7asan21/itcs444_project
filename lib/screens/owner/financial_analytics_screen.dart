@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/financial_and_review_models.dart';
 import '../../services/financial_and_review_service.dart';
+import '../../widgets/animated_counter_text.dart';
 
 class FinancialAnalyticsScreen extends StatefulWidget {
   final String cafeName;
@@ -248,8 +249,11 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
             style: TextStyle(color: Colors.white70, fontSize: 12),
           ),
           const SizedBox(height: 2),
-          Text(
-            _formatBHD(_service.totalGrossRevenue),
+          AnimatedCounterText(
+            targetValue: _service.totalGrossRevenue,
+            decimalPlaces: 3,
+            formatWithCommas: true,
+            suffix: ' BHD',
             style: const TextStyle(
               color: Colors.white,
               fontSize: 28,

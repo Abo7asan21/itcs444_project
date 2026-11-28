@@ -4,6 +4,7 @@ import '../../models/cafe_branch.dart';
 import '../../models/financial_and_review_models.dart';
 import '../../services/auth_service.dart';
 import '../../services/financial_and_review_service.dart';
+import '../../widgets/animated_success_dialog.dart';
 
 /// Opens an interactive modal bottom sheet allowing customers to rate all 4
 /// specialty cafe attributes, attach photos, and submit a review.
@@ -297,12 +298,11 @@ class _WriteReviewModalContentState extends State<_WriteReviewModalContent> {
     FinancialAndReviewService().addReview(newReview);
     Navigator.pop(context);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Review submitted for ${widget.cafe.name}! Ratings updated.'),
-        backgroundColor: AppTheme.successGreen,
-        behavior: SnackBarBehavior.floating,
-      ),
+    showAnimatedSuccessDialog(
+      context,
+      title: 'Review Published!',
+      message: 'Thanks for sharing your experience at ${widget.cafe.name}. Ratings updated!',
+      autoDismiss: true,
     );
   }
 }
