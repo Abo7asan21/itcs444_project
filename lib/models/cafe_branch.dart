@@ -1,3 +1,5 @@
+import 'cafe_menu_item.dart';
+
 /// Represents a specialty coffee shop branch located in Bahrain.
 class CafeBranch {
   final String id;
@@ -23,6 +25,7 @@ class CafeBranch {
   // Visuals and classification
   final List<String> imageUrls;
   final List<String> categoryTags; // e.g., ['Best for Study', 'Specialty V60', 'Open Late']
+  final List<CafeMenuItem> menu;
 
   const CafeBranch({
     required this.id,
@@ -42,6 +45,7 @@ class CafeBranch {
     required this.rating,
     required this.imageUrls,
     required this.categoryTags,
+    this.menu = const [],
   });
 
   /// Primary banner or preview image
@@ -71,6 +75,7 @@ class CafeBranch {
     double? rating,
     List<String>? imageUrls,
     List<String>? categoryTags,
+    List<CafeMenuItem>? menu,
   }) {
     return CafeBranch(
       id: id ?? this.id,
@@ -90,6 +95,7 @@ class CafeBranch {
       rating: rating ?? this.rating,
       imageUrls: imageUrls ?? this.imageUrls,
       categoryTags: categoryTags ?? this.categoryTags,
+      menu: menu ?? this.menu,
     );
   }
 

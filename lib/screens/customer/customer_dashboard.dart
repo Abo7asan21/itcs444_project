@@ -6,6 +6,7 @@ import '../../models/cafe_branch.dart';
 import '../../services/auth_service.dart';
 import '../../services/comparison_service.dart';
 import '../../widgets/shimmer_loading_skeleton.dart';
+import 'cafe_details_screen.dart';
 import 'cafe_reviews_screen.dart';
 import 'search_filter_sheet.dart';
 import 'table_booking_screen.dart';
@@ -447,7 +448,7 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Banner Image & Badges (Hero transition to CafeReviewsScreen)
+          // Banner Image & Badges (Hero transition to CafeDetailsScreen)
           Stack(
             children: [
               GestureDetector(
@@ -455,7 +456,7 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => CafeReviewsScreen(cafe: cafe),
+                      builder: (_) => CafeDetailsScreen(cafe: cafe),
                     ),
                   );
                 },
@@ -536,10 +537,19 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
             ],
           ),
 
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          InkWell(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CafeDetailsScreen(cafe: cafe),
+                ),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -651,6 +661,7 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
                   ),
                 ),
               ],
+            ),
             ),
           ),
         ],

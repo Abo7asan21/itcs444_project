@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:itcs444_project/data/mock_coffee_data.dart';
 import 'package:itcs444_project/main.dart';
 import 'package:itcs444_project/models/user_profile.dart';
+import 'package:itcs444_project/screens/customer/cafe_details_screen.dart';
 import 'package:itcs444_project/screens/customer/cafe_reviews_screen.dart';
 import 'package:itcs444_project/screens/customer/customer_passes_screen.dart';
 import 'package:itcs444_project/screens/owner/barista_session_workflow.dart';
@@ -891,5 +892,44 @@ void main() {
     await tester.tap(find.byType(ThemeToggleButton));
     await tester.pumpAndSettle();
     expect(ThemeService().isDarkMode, isFalse);
+  });
+
+  testWidgets('CafeDetailsScreen: displays Hero header, workspace matrix, categorized menu, and bottom dock', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final cafe = MockCoffeeData.mockCafes.first;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeDetailsScreen(cafe: cafe),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify Hero header, title, and workspace matrix
+    expect(find.byType(Hero), findsOneWidget);
+    expect(find.text('Roast Craft Coffee Roasters'), findsOneWidget);
+    expect(find.text('Work & Study Environment'), findsOneWidget);
+    expect(find.text('Ultra (150+ Mbps)'), findsOneWidget);
+
+    // Verify Specialty Coffee Menu and tasting notes
+    expect(find.text('Specialty Coffee Menu'), findsOneWidget);
+    expect(find.text('Ethiopian Guji V60'), findsOneWidget);
+    expect(find.text('Jasmine'), findsOneWidget);
+
+    // Filter menu by Pastries
+    final pastriesChip = find.widgetWithText(ChoiceChip, 'Pastries');
+    await tester.ensureVisible(pastriesChip);
+    await tester.tap(pastriesChip);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cardamom Honey Croissant'), findsOneWidget);
+    expect(find.text('Ethiopian Guji V60'), findsNothing);
+
+    // Verify bottom action dock
+    expect(find.widgetWithText(ElevatedButton, 'Book a Table'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Compare'), findsOneWidget);
   });
 }
