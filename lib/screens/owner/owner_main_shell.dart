@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
 import 'branch_management_screen.dart';
+import 'financial_analytics_screen.dart';
 import 'owner_dashboard.dart';
 import 'owner_passes_bookings_screen.dart';
 
@@ -72,6 +73,16 @@ class _OwnerMainShellState extends State<OwnerMainShell> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Financial & Revenue Hub',
+            icon: const Icon(Icons.analytics_outlined, color: AppTheme.primaryCaramel),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const FinancialAnalyticsScreen()),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'Switch to Customer Mode (Rubric Demo)',
             icon: const Icon(Icons.swap_horiz_rounded, color: AppTheme.primaryCaramel),

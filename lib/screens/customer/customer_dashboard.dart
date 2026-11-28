@@ -4,6 +4,7 @@ import '../../data/mock_coffee_data.dart';
 import '../../models/cafe_branch.dart';
 import '../../services/auth_service.dart';
 import '../../services/comparison_service.dart';
+import 'cafe_reviews_screen.dart';
 import 'search_filter_sheet.dart';
 import 'table_booking_screen.dart';
 
@@ -422,22 +423,35 @@ class _CustomerExploreViewState extends State<CustomerExploreView> {
               Positioned(
                 top: 10,
                 right: 10,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.92),
+                child: Material(
+                  color: Colors.white.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(20),
+                  child: InkWell(
                     borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.star_rounded, color: AppTheme.starGold, size: 16),
-                      const SizedBox(width: 3),
-                      Text(
-                        cafe.rating.toStringAsFixed(1),
-                        style: const TextStyle(color: AppTheme.darkRoast, fontSize: 12, fontWeight: FontWeight.bold),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => CafeReviewsScreen(cafe: cafe),
+                        ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.star_rounded, color: AppTheme.starGold, size: 16),
+                          const SizedBox(width: 3),
+                          Text(
+                            cafe.rating.toStringAsFixed(1),
+                            style: const TextStyle(color: AppTheme.darkRoast, fontSize: 12, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(width: 2),
+                          const Icon(Icons.chevron_right_rounded, color: AppTheme.textMuted, size: 14),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),

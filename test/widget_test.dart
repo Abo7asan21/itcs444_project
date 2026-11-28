@@ -4,14 +4,18 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itcs444_project/data/mock_coffee_data.dart';
 import 'package:itcs444_project/main.dart';
 import 'package:itcs444_project/models/user_profile.dart';
+import 'package:itcs444_project/screens/customer/cafe_reviews_screen.dart';
 import 'package:itcs444_project/screens/customer/customer_passes_screen.dart';
 import 'package:itcs444_project/screens/owner/barista_session_workflow.dart';
 import 'package:itcs444_project/screens/owner/coffee_pass_crud_screen.dart';
+import 'package:itcs444_project/screens/owner/financial_analytics_screen.dart';
 import 'package:itcs444_project/services/auth_service.dart';
 import 'package:itcs444_project/services/booking_service.dart';
 import 'package:itcs444_project/services/comparison_service.dart';
+import 'package:itcs444_project/services/financial_and_review_service.dart';
 import 'package:itcs444_project/services/pass_lifecycle_service.dart';
 
 // Valid 1x1 transparent PNG
@@ -741,5 +745,106 @@ void main() {
     // Verify Salem's pass counter was automatically decremented by 1!
     final updatedSalemPass = passService.getPassesForCustomer('Salem Al-Haddad').first;
     expect(updatedSalemPass.remainingCups, initialRemaining - 1);
+  });
+
+  testWidgets('Owner Financial Hub: displays revenue chart, expense filters, and logs new expense', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: FinancialAnalyticsScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify gross revenue and growth badge
+    expect(find.text('Financial & Revenue Hub'), findsOneWidget);
+    expect(find.text('2,845.500 BHD'), findsOneWidget);
+    expect(find.text('+14.2% vs last mo'), findsOneWidget);
+
+    // Verify 6-month chart labels
+    expect(find.text('6-Month Revenue Trend'), findsOneWidget);
+    expect(find.text('Jun'), findsOneWidget);
+    expect(find.text('Nov'), findsOneWidget);
+
+    // Verify pre-seeded expenses
+    expect(find.text('Specialty Green Beans (Ethiopia Guji & Colombia Huila)'), findsOneWidget);
+    expect(find.text('Fresh Jersey & Barista Oat Milk Supply'), findsOneWidget);
+    expect(find.text('Eco Takeaway Cups & Roastery Packaging'), findsOneWidget);
+
+    // Filter by Overdue
+    final overdueChip = find.widgetWithText(ChoiceChip, 'Overdue');
+    await tester.scrollUntilVisible(
+      overdueChip,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(overdueChip);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Eco Takeaway Cups & Roastery Packaging'), findsOneWidget);
+    expect(find.text('Specialty Green Beans (Ethiopia Guji & Colombia Huila)'), findsNothing);
+
+    // Switch back to All
+    await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+    await tester.pumpAndSettle();
+
+    // Tap Log Expense FAB
+    await tester.tap(find.widgetWithText(FloatingActionButton, 'Log Expense'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Log Operational Expense'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Expense / Invoice Title'), 'La Marzocco Gasket Kit');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Amount (BHD)'), '42.500');
+
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Save Expense'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('La Marzocco Gasket Kit'), findsOneWidget);
+    expect(find.text('42.500 BHD'), findsOneWidget);
+  });
+
+  testWidgets('Customer Cafe Reviews: displays 4-attribute ratings, photo reviews, and submits new review', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final cafe = MockCoffeeData.mockCafes.first;
+    final initialCount = FinancialAndReviewService().getReviewsForCafe(cafe.id).length;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CafeReviewsScreen(cafe: cafe),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Verify 4 attribute progress bars
+    expect(find.text('Coffee Quality'), findsOneWidget);
+    expect(find.text('Wi-Fi Reliability'), findsOneWidget);
+    expect(find.text('Study Vibe & Comfort'), findsOneWidget);
+    expect(find.text('Value for Money'), findsOneWidget);
+
+    // Verify seeded review text
+    expect(find.textContaining('Best Ethiopian V60 in Seef!'), findsOneWidget);
+
+    // Tap Write a Review FAB
+    await tester.tap(find.widgetWithText(FloatingActionButton, 'Write a Review'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Write a Specialty Review'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Share your experience'),
+      'Amazing cold brew and super fast fiber Wi-Fi for studying!',
+    );
+
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Submit Review'));
+    await tester.pumpAndSettle();
+
+    // Verify new review appears and count incremented
+    expect(find.text('Amazing cold brew and super fast fiber Wi-Fi for studying!'), findsOneWidget);
+    expect(FinancialAndReviewService().getReviewsForCafe(cafe.id).length, initialCount + 1);
   });
 }

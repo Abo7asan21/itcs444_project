@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/mock_coffee_data.dart';
 import '../../services/auth_service.dart';
+import '../../services/financial_and_review_service.dart';
+import 'financial_analytics_screen.dart';
 
 /// Standalone Owner Dashboard (usable directly or inside OwnerMainShell).
 class OwnerDashboard extends StatelessWidget {
@@ -275,6 +277,76 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
               ),
             ),
           ],
+        ),
+
+        const SizedBox(height: 16),
+
+        // Financial & Revenue Hub Entry Card
+        Card(
+          elevation: 1.5,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: AppTheme.warmBorder),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => FinancialAnalyticsScreen(
+                    cafeName: user.managedCafeName ?? 'Roast Craft Coffee Roasters',
+                  ),
+                ),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryCaramel.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.analytics_rounded, color: AppTheme.primaryCaramel, size: 24),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'FINANCIAL & REVENUE HUB',
+                          style: TextStyle(
+                            color: AppTheme.primaryCaramel,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${FinancialAndReviewService().totalGrossRevenue.toStringAsFixed(3)} BHD (${FinancialAndReviewService().growthPercentage})',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: AppTheme.deepEspresso,
+                          ),
+                        ),
+                        const Text(
+                          'View 6-month chart & operational expenses',
+                          style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textMuted),
+                ],
+              ),
+            ),
+          ),
         ),
 
         const SizedBox(height: 20),
