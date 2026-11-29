@@ -151,7 +151,7 @@ class CafeBranch {
           const <String>[],
       menu: (map['menu'] as List<dynamic>?)
               ?.whereType<Map<dynamic, dynamic>>()
-              .map((item) => CafeMenuItem.fromMap(Map<String, Object?>.from(item)))
+              .map((item) => CafeMenuItem.fromMap(Map<String, dynamic>.from(item)))
               .toList() ??
           const <CafeMenuItem>[],
     );

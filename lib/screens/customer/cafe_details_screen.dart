@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/cafe_branch.dart';
 import '../../models/cafe_menu_item.dart';
+import '../../services/cafe_repository.dart';
 import '../../services/comparison_service.dart';
 import '../../services/financial_and_review_service.dart';
 import '../../services/order_service.dart';
@@ -37,16 +38,20 @@ class _CafeDetailsScreenState extends State<CafeDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cafe = widget.cafe;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final reviewService = FinancialAndReviewService();
 
-    final filteredMenu = _selectedCategory == 'All'
-        ? cafe.menu
-        : cafe.menu.where((item) => item.category == _selectedCategory).toList();
+    return StreamBuilder<CafeBranch?>(
+      stream: CafeRepository().getCafeStream(widget.cafe.id),
+      initialData: widget.cafe,
+      builder: (context, snapshot) {
+        final cafe = snapshot.data ?? widget.cafe;
+        final filteredMenu = _selectedCategory == 'All'
+            ? cafe.menu
+            : cafe.menu.where((item) => item.category == _selectedCategory).toList();
 
-    return Scaffold(
+        return Scaffold(
       body: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 24),
         child: Column(
@@ -216,6 +221,8 @@ class _CafeDetailsScreenState extends State<CafeDetailsScreen> {
         ),
       ),
       bottomNavigationBar: _buildBottomActionDock(context, cafe, isDark),
+        );
+      },
     );
   }
 

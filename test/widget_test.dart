@@ -6,18 +6,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itcs444_project/data/mock_coffee_data.dart';
 import 'package:itcs444_project/main.dart';
+import 'package:itcs444_project/models/cafe_menu_item.dart';
 import 'package:itcs444_project/models/user_profile.dart';
 import 'package:itcs444_project/screens/customer/cafe_details_screen.dart';
 import 'package:itcs444_project/screens/customer/cafe_reviews_screen.dart';
 import 'package:itcs444_project/screens/customer/cart_screen.dart';
+import 'package:itcs444_project/screens/customer/customer_orders_screen.dart';
 import 'package:itcs444_project/screens/customer/customer_passes_screen.dart';
 import 'package:itcs444_project/screens/customer/item_details_screen.dart';
 import 'package:itcs444_project/screens/owner/barista_session_workflow.dart';
 import 'package:itcs444_project/screens/owner/coffee_pass_crud_screen.dart';
 import 'package:itcs444_project/screens/owner/financial_analytics_screen.dart';
+import 'package:itcs444_project/screens/owner/owner_menu_crud_screen.dart';
 import 'package:itcs444_project/screens/owner/owner_orders_screen.dart';
 import 'package:itcs444_project/services/auth_service.dart';
 import 'package:itcs444_project/services/booking_service.dart';
+import 'package:itcs444_project/services/cafe_repository.dart';
 import 'package:itcs444_project/services/comparison_service.dart';
 import 'package:itcs444_project/services/financial_and_review_service.dart';
 import 'package:itcs444_project/services/order_service.dart';
@@ -1079,9 +1083,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Received'), findsAtLeastNWidgets(1));
-    expect(find.text('Accept & Prepare'), findsOneWidget);
+    expect(find.text('Start Preparing'), findsOneWidget);
 
-    await tester.tap(find.text('Accept & Prepare'));
+    await tester.tap(find.text('Start Preparing'));
     await tester.pumpAndSettle();
 
     expect(find.text('Preparing'), findsAtLeastNWidgets(1));
@@ -1097,5 +1101,113 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Completed'), findsAtLeastNWidgets(1));
+
+    // 4. CustomerOrdersScreen: verify customer sees their completed order
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: const CustomerOrdersScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('My Orders'), findsOneWidget);
+    expect(find.text(cafe.name), findsOneWidget);
+    expect(find.text('Completed'), findsAtLeastNWidgets(1));
+  });
+
+  testWidgets('Owner Menu CRUD & Live CafeDetailsScreen Menu Stream', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final cafe = MockCoffeeData.mockCafes.first;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OwnerMenuCrudScreen(
+          cafeId: cafe.id,
+          cafeName: cafe.name,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Add Menu Item
+    await tester.tap(find.text('Add Menu Item'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Item Name'), 'Costa Rica Honey Process');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Price (BHD)'), '2.850');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Description'), 'Sweet honey process pour-over');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Bean Origin'), 'Costa Rica Tarrazu');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Tasting Notes (comma-separated)'), 'Honey, Red Apple');
+
+    await tester.tap(find.text('Save Item'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Costa Rica Honey Process'), findsOneWidget);
+    expect(find.text('2.850 BHD'), findsAtLeastNWidgets(1));
+
+    // 2. Edit Menu Item
+    final itemCard = find.ancestor(
+      of: find.text('Costa Rica Honey Process'),
+      matching: find.byType(Card),
+    );
+    final editButton = find.descendant(
+      of: itemCard,
+      matching: find.widgetWithText(TextButton, 'Edit'),
+    );
+    await tester.ensureVisible(editButton);
+    await tester.pumpAndSettle();
+    await tester.tap(editButton);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Price (BHD)'), '3.100');
+    await tester.tap(find.text('Save Item'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('3.100 BHD'), findsAtLeastNWidgets(1));
+
+    // 3. Delete Menu Item
+    final deleteButton = find.descendant(
+      of: itemCard,
+      matching: find.widgetWithText(TextButton, 'Delete'),
+    );
+    await tester.ensureVisible(deleteButton);
+    await tester.pumpAndSettle();
+    await tester.tap(deleteButton);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(TextButton, 'Delete').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Costa Rica Honey Process'), findsNothing);
+
+    // 4. Verify live stream on CafeDetailsScreen
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: CafeDetailsScreen(cafe: cafe),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    const liveItem = CafeMenuItem(
+      id: 'live_test_item',
+      name: 'Live Panama Geisha',
+      category: 'Pour-Over (V60)',
+      priceBHD: 4.500,
+      description: 'Floral single origin pour-over',
+      beanOrigin: 'Panama Boquete',
+      tastingNotes: ['Jasmine', 'Bergamot'],
+      imageUrl: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=600',
+    );
+    await CafeRepository().addMenuItem(cafe.id, liveItem);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Live Panama Geisha'), findsOneWidget);
+    await CafeRepository().deleteMenuItem(cafe.id, 'live_test_item');
+    await tester.pumpAndSettle();
   });
 }

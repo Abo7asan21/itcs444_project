@@ -143,6 +143,30 @@ class OrderService extends ChangeNotifier {
     return _localOrders.where((o) => o.cafeId == cafeId).toList();
   }
 
+  /// Live stream of orders placed by a specific customer (`customerName`).
+  Stream<List<CafeOrder>> getOrdersForCustomer(String customerName) {
+    if (!_useFirebase) {
+      return Stream<List<CafeOrder>>.value(
+        getLocalOrdersForCustomer(customerName),
+      );
+    }
+
+    return _ordersCol
+        .where('customerName', isEqualTo: customerName)
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs
+          .map((d) => CafeOrder.fromMap(d.data(), docId: d.id))
+          .toList();
+      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return list;
+    });
+  }
+
+  List<CafeOrder> getLocalOrdersForCustomer(String customerName) {
+    return _localOrders.where((o) => o.customerName == customerName).toList();
+  }
+
   /// Updates the barista preparation status ('Received' -> 'Preparing' -> 'Ready' -> 'Completed').
   Future<void> updateOrderStatus(String orderId, String newStatus) async {
     final index = _localOrders.indexWhere((o) => o.id == orderId);

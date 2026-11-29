@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/booking_and_pass_models.dart';
+import '../../models/order_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/booking_service.dart';
+import '../../services/order_service.dart';
 import '../../services/pass_lifecycle_service.dart';
 import '../../widgets/image_picker_bottom_sheet.dart';
 import '../../widgets/user_avatar.dart';
+import 'customer_orders_screen.dart';
 import 'customer_passes_screen.dart';
 import 'table_booking_screen.dart';
 
@@ -147,6 +150,10 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
 
           // Coffee Pass Wallet & Cup Counter Banner
           _buildPassWalletBanner(context, user),
+          const SizedBox(height: 12),
+
+          // Live Cafe Orders Tracker Banner
+          _buildOrdersBanner(context, user),
           const SizedBox(height: 18),
 
           // Favorite Drink / Cafe Photo Gallery
@@ -482,6 +489,108 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
             ),
           ),
         );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildOrdersBanner(BuildContext context, dynamic user) {
+    final orderService = OrderService();
+    final customerName = (user?.name as String?) ?? 'Salem Al-Haddad';
+
+    return ListenableBuilder(
+      listenable: orderService,
+      builder: (context, _) {
+        return StreamBuilder<List<CafeOrder>>(
+          stream: orderService.getOrdersForCustomer(customerName),
+          initialData: orderService.getLocalOrdersForCustomer(customerName),
+          builder: (context, snapshot) {
+            final orders = snapshot.data ?? [];
+            final activeCount =
+                orders.where((o) => o.status != 'Completed').length;
+
+            return Card(
+              elevation: 1.5,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: AppTheme.warmBorder),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const CustomerOrdersScreen(),
+                    ),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primaryCaramel.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.receipt_long_rounded,
+                          color: AppTheme.primaryCaramel,
+                          size: 28,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'MY ORDERS & LIVE TRACKER',
+                              style: TextStyle(
+                                color: AppTheme.primaryCaramel,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              orders.isEmpty
+                                  ? 'No Active Orders'
+                                  : '$activeCount Active • ${orders.length} Total',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: AppTheme.deepEspresso,
+                              ),
+                            ),
+                            Text(
+                              orders.isNotEmpty
+                                  ? 'Latest: ${orders.first.cafeName} (${orders.first.status})'
+                                  : 'Tap to view your order history',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppTheme.textMuted,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 14,
+                        color: AppTheme.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
           },
         );
       },

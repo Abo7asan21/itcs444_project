@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -8,9 +9,17 @@ import '../../services/auth_service.dart';
 import '../../services/cafe_repository.dart';
 import '../../widgets/image_picker_bottom_sheet.dart';
 import '../../widgets/user_avatar.dart';
+import 'owner_menu_crud_screen.dart';
 
 class BranchManagementScreen extends StatefulWidget {
-  const BranchManagementScreen({super.key});
+  final String? cafeId;
+  final String? cafeName;
+
+  const BranchManagementScreen({
+    super.key,
+    this.cafeId,
+    this.cafeName,
+  });
 
   @override
   State<BranchManagementScreen> createState() => _BranchManagementScreenState();
@@ -20,6 +29,7 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
   final _formKey = GlobalKey<FormState>();
 
   late CafeBranch _currentCafe;
+  StreamSubscription<CafeBranch?>? _cafeSub;
 
   // Basic Info Controllers
   late TextEditingController _nameController;
@@ -52,44 +62,76 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
   void initState() {
     super.initState();
     final user = AuthService().currentUser;
-    final cafeId = user?.managedCafeId ?? 'cafe_seef_01';
-    _currentCafe = MockCoffeeData.getCafeById(cafeId) ?? MockCoffeeData.mockCafes.first;
+    final resolvedCafeId = (widget.cafeId?.isNotEmpty == true
+            ? widget.cafeId!
+            : null) ??
+        (user?.managedCafeId?.isNotEmpty == true
+            ? user!.managedCafeId!
+            : 'cafe_seef_01');
+    final resolvedCafeName = (widget.cafeName?.isNotEmpty == true
+            ? widget.cafeName!
+            : null) ??
+        (user?.managedCafeName?.isNotEmpty == true
+            ? user!.managedCafeName!
+            : 'My Roastery Branch');
 
-    _nameController = TextEditingController(text: _currentCafe.name);
-    _addressController = TextEditingController(text: _currentCafe.address);
-    _hoursController = TextEditingController(text: _currentCafe.openingHours);
-    _seatingController = TextEditingController(text: _currentCafe.seatingCapacity.toString());
+    _currentCafe = MockCoffeeData.getCafeById(resolvedCafeId) ??
+        MockCoffeeData.mockCafes.first.copyWith(
+          id: resolvedCafeId,
+          name: resolvedCafeName,
+          menu: const [],
+        );
 
-    _spanishPriceController = TextEditingController(
-      text: _currentCafe.spanishLattePrice.toStringAsFixed(3),
-    );
-    _v60PriceController = TextEditingController(
-      text: _currentCafe.v60Price.toStringAsFixed(3),
-    );
-    _espressoPriceController = TextEditingController(
-      text: _currentCafe.espressoPrice.toStringAsFixed(3),
-    );
+    _nameController = TextEditingController();
+    _addressController = TextEditingController();
+    _hoursController = TextEditingController();
+    _seatingController = TextEditingController();
+    _spanishPriceController = TextEditingController();
+    _v60PriceController = TextEditingController();
+    _espressoPriceController = TextEditingController();
+
+    _applyCafeToControllers(_currentCafe);
+
+    _cafeSub = CafeRepository().getCafeStream(resolvedCafeId).listen((liveCafe) {
+      if (!mounted || liveCafe == null) return;
+      setState(() {
+        _currentCafe = liveCafe;
+        _applyCafeToControllers(liveCafe);
+      });
+    });
+  }
+
+  void _applyCafeToControllers(CafeBranch cafe) {
+    _nameController.text = cafe.name;
+    _addressController.text = cafe.address;
+    _hoursController.text = cafe.openingHours;
+    _seatingController.text = cafe.seatingCapacity.toString();
+
+    _spanishPriceController.text = cafe.spanishLattePrice.toStringAsFixed(3);
+    _v60PriceController.text = cafe.v60Price.toStringAsFixed(3);
+    _espressoPriceController.text = cafe.espressoPrice.toStringAsFixed(3);
 
     _selectedNeighborhood = _neighborhoods.firstWhere(
-      (n) => n.toLowerCase() == _currentCafe.neighborhood.toLowerCase(),
+      (n) => n.toLowerCase() == cafe.neighborhood.toLowerCase(),
       orElse: () => 'Seef',
     );
     _selectedWifiTier = _wifiTiers.firstWhere(
-      (w) => w.startsWith(_currentCafe.wifiSpeedTier.split(' ').first),
+      (w) => w.startsWith(cafe.wifiSpeedTier.split(' ').first),
       orElse: () => _wifiTiers.first,
     );
     _selectedNoiseLevel = _noiseLevels.firstWhere(
-      (n) => n.toLowerCase() == _currentCafe.noiseLevel.toLowerCase(),
+      (n) => n.toLowerCase() == cafe.noiseLevel.toLowerCase(),
       orElse: () => 'Quiet',
     );
 
-    _hasPowerOutlets = _currentCafe.hasPowerOutlets;
-    _hasOutdoorSeating = _currentCafe.hasOutdoorSeating;
-    _hasParking = _currentCafe.hasParking;
+    _hasPowerOutlets = cafe.hasPowerOutlets;
+    _hasOutdoorSeating = cafe.hasOutdoorSeating;
+    _hasParking = cafe.hasParking;
   }
 
   @override
   void dispose() {
+    _cafeSub?.cancel();
     _nameController.dispose();
     _addressController.dispose();
     _hoursController.dispose();
@@ -168,6 +210,77 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
           children: [
             // Top Overview Card
             _buildBranchBanner(context),
+            const SizedBox(height: 14),
+
+            // Manage Roastery Menu Card
+            Card(
+              elevation: 1.5,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: AppTheme.warmBorder),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => OwnerMenuCrudScreen(
+                        cafeId: _currentCafe.id,
+                        cafeName: _currentCafe.name,
+                      ),
+                    ),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primaryCaramel.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.restaurant_menu_rounded,
+                          color: AppTheme.primaryCaramel,
+                          size: 26,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Manage Roastery Menu',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${_currentCafe.menu.length} items • Add, edit prices & remove drinks',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 14,
+                        color: AppTheme.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             const SizedBox(height: 18),
 
             // Photos Preview Gallery

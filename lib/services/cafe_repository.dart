@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import '../data/mock_coffee_data.dart';
 import '../models/cafe_branch.dart';
+import '../models/cafe_menu_item.dart';
 import 'booking_service.dart';
 import 'financial_and_review_service.dart';
 import 'pass_lifecycle_service.dart';
@@ -17,6 +18,9 @@ class CafeRepository {
   CafeRepository._internal();
 
   bool get _useFirebase => Firebase.apps.isNotEmpty;
+
+  final StreamController<String> _localCafeUpdates =
+      StreamController<String>.broadcast();
 
   CollectionReference<Map<String, dynamic>> get _cafesCollection =>
       FirebaseFirestore.instance.collection('cafes');
@@ -38,12 +42,18 @@ class CafeRepository {
   }
 
   /// Streams a single cafe branch by [cafeId] in real time from Firestore.
-  Stream<CafeBranch?> getCafeStream(String cafeId) {
+  Stream<CafeBranch?> getCafeStream(String cafeId) async* {
     if (!_useFirebase) {
-      return Stream<CafeBranch?>.value(MockCoffeeData.getCafeById(cafeId));
+      yield MockCoffeeData.getCafeById(cafeId);
+      await for (final updatedId in _localCafeUpdates.stream) {
+        if (updatedId == cafeId) {
+          yield MockCoffeeData.getCafeById(cafeId);
+        }
+      }
+      return;
     }
 
-    return _cafesCollection.doc(cafeId).snapshots().map((doc) {
+    yield* _cafesCollection.doc(cafeId).snapshots().map((doc) {
       if (!doc.exists || doc.data() == null) {
         return MockCoffeeData.getCafeById(cafeId);
       }
@@ -54,6 +64,7 @@ class CafeRepository {
   /// Creates a new cafe branch in Firestore (e.g. when a Cafe Owner registers).
   Future<void> createCafe(CafeBranch cafe) async {
     MockCoffeeData.updateCafe(cafe);
+    _localCafeUpdates.add(cafe.id);
     if (!_useFirebase) return;
     try {
       await _cafesCollection.doc(cafe.id).set(cafe.toMap());
@@ -67,8 +78,80 @@ class CafeRepository {
   /// Updates a cafe branch's specifications, prices, or photos in Firestore.
   Future<void> updateCafe(CafeBranch updated) async {
     MockCoffeeData.updateCafe(updated);
+    _localCafeUpdates.add(updated.id);
     if (!_useFirebase) return;
     await _cafesCollection.doc(updated.id).set(updated.toMap(), SetOptions(merge: true));
+  }
+
+  /// Adds a new [CafeMenuItem] to the `menu` array in `cafes/{cafeId}`.
+  Future<void> addMenuItem(String cafeId, CafeMenuItem item) async {
+    await _mutateMenu(cafeId, (menu) => [...menu, item]);
+  }
+
+  /// Updates an existing [CafeMenuItem] in `cafes/{cafeId}` matched by `id`.
+  Future<void> updateMenuItem(String cafeId, CafeMenuItem updatedItem) async {
+    await _mutateMenu(
+      cafeId,
+      (menu) => menu
+          .map((item) => item.id == updatedItem.id ? updatedItem : item)
+          .toList(),
+    );
+  }
+
+  /// Removes a [CafeMenuItem] by [itemId] from `cafes/{cafeId}`.
+  Future<void> deleteMenuItem(String cafeId, String itemId) async {
+    await _mutateMenu(
+      cafeId,
+      (menu) => menu.where((item) => item.id != itemId).toList(),
+    );
+  }
+
+  Future<void> _mutateMenu(
+    String cafeId,
+    List<CafeMenuItem> Function(List<CafeMenuItem> current) transform,
+  ) async {
+    CafeBranch? cafe = MockCoffeeData.getCafeById(cafeId);
+    List<CafeMenuItem> currentMenu = List<CafeMenuItem>.from(cafe?.menu ?? const []);
+    bool docExists = false;
+
+    if (_useFirebase) {
+      final doc = await _cafesCollection.doc(cafeId).get();
+      docExists = doc.exists && doc.data() != null;
+      if (docExists) {
+        final data = doc.data()!;
+        cafe = CafeBranch.fromMap(data, docId: doc.id);
+        final rawMenu = data['menu'] as List<dynamic>?;
+        currentMenu = rawMenu != null
+            ? rawMenu
+                .whereType<Map<dynamic, dynamic>>()
+                .map((m) => CafeMenuItem.fromMap(Map<String, dynamic>.from(m)))
+                .toList()
+            : List<CafeMenuItem>.from(cafe.menu);
+      }
+    }
+
+    final updatedMenu = transform(currentMenu);
+    final List<Map<String, dynamic>> menuMaps =
+        updatedMenu.map((m) => m.toMap()).toList();
+
+    if (cafe != null) {
+      MockCoffeeData.updateCafe(cafe.copyWith(menu: updatedMenu));
+    }
+    _localCafeUpdates.add(cafeId);
+
+    if (_useFirebase) {
+      if (docExists) {
+        await _cafesCollection.doc(cafeId).update({'menu': menuMaps});
+      } else if (cafe != null) {
+        await _cafesCollection
+            .doc(cafeId)
+            .set(cafe.copyWith(menu: updatedMenu).toMap());
+      } else {
+        await _cafesCollection
+            .doc(cafeId)
+            .set({'menu': menuMaps}, SetOptions(merge: true));
+      }
+    }
   }
 
   /// Seeds initial Bahrain roasteries and sample operational data into Firestore

@@ -33,19 +33,23 @@ class _OwnerMainShellState extends State<OwnerMainShell> {
     'Cafe Owner & Barista Console',
     'Branch Specifications Setup',
     'Passes & Reservations',
-    'Orders & Kitchen',
+    'Kitchen & Orders',
   ];
 
   @override
   Widget build(BuildContext context) {
     final auth = AuthService();
     final user = auth.currentUser;
-    final cafeId = user?.managedCafeId ?? 'cafe_seef_01';
-    final cafeName = user?.managedCafeName ?? 'Roast Craft Coffee Roasters';
+    final cafeId = (user?.managedCafeId?.isNotEmpty == true)
+        ? user!.managedCafeId!
+        : 'cafe_seef_01';
+    final cafeName = (user?.managedCafeName?.isNotEmpty == true)
+        ? user!.managedCafeName!
+        : 'Roast Craft Coffee Roasters';
 
     final List<Widget> pages = [
       const OwnerOverviewView(),
-      const BranchManagementScreen(),
+      BranchManagementScreen(cafeId: cafeId, cafeName: cafeName),
       OwnerPassesBookingsScreen(cafeId: cafeId, cafeName: cafeName),
       OwnerOrdersScreen(cafeId: cafeId, cafeName: cafeName),
     ];
@@ -156,7 +160,7 @@ class _OwnerMainShellState extends State<OwnerMainShell> {
           BottomNavigationBarItem(
             icon: Icon(Icons.receipt_long_outlined),
             activeIcon: Icon(Icons.receipt_long_rounded),
-            label: 'Orders',
+            label: 'Kitchen',
           ),
         ],
       ),

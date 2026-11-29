@@ -10,6 +10,7 @@ import '../../services/financial_and_review_service.dart';
 import '../../services/pass_lifecycle_service.dart';
 import '../../widgets/user_avatar.dart';
 import 'financial_analytics_screen.dart';
+import 'owner_menu_crud_screen.dart';
 
 /// Standalone Owner Dashboard (usable directly or inside OwnerMainShell).
 class OwnerDashboard extends StatelessWidget {
@@ -95,9 +96,6 @@ class OwnerOverviewView extends StatefulWidget {
 
 class _OwnerOverviewViewState extends State<OwnerOverviewView> {
   // Editable branch metrics for owner
-  double _spanishLattePrice = 2.300;
-  double _v60Price = 2.600;
-  double _espressoPrice = 1.400;
   String _wifiTier = 'Ultra (150+ Mbps)';
   bool _outletsAvailable = true;
   String _noiseLevel = 'Quiet';
@@ -109,9 +107,6 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
     final user = AuthService().currentUser;
     final cafeId = user?.managedCafeId ?? 'cafe_seef_01';
     final defaultCafe = MockCoffeeData.getCafeById(cafeId) ?? MockCoffeeData.mockCafes.first;
-    _spanishLattePrice = defaultCafe.spanishLattePrice;
-    _v60Price = defaultCafe.v60Price;
-    _espressoPrice = defaultCafe.espressoPrice;
     _wifiTier = defaultCafe.wifiSpeedTier;
     _outletsAvailable = defaultCafe.hasPowerOutlets;
     _noiseLevel = defaultCafe.noiseLevel;
@@ -121,74 +116,11 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
   void _syncCafeUpdate(CafeBranch currentCafe, CafeBranch updatedCafe) {
     CafeRepository().updateCafe(updatedCafe);
     setState(() {
-      _spanishLattePrice = updatedCafe.spanishLattePrice;
-      _v60Price = updatedCafe.v60Price;
-      _espressoPrice = updatedCafe.espressoPrice;
       _wifiTier = updatedCafe.wifiSpeedTier;
       _outletsAvailable = updatedCafe.hasPowerOutlets;
       _noiseLevel = updatedCafe.noiseLevel;
       _seats = updatedCafe.seatingCapacity;
     });
-  }
-
-  void _showPriceUpdateDialog(CafeBranch currentCafe) {
-    final spanishCtrl = TextEditingController(text: currentCafe.spanishLattePrice.toStringAsFixed(3));
-    final v60Ctrl = TextEditingController(text: currentCafe.v60Price.toStringAsFixed(3));
-    final espressoCtrl = TextEditingController(text: currentCafe.espressoPrice.toStringAsFixed(3));
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Update Drink Prices (BHD)'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: spanishCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Spanish Latte (BHD)'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: v60Ctrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Specialty V60 (BHD)'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: espressoCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Espresso (BHD)'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final updated = currentCafe.copyWith(
-                spanishLattePrice: double.tryParse(spanishCtrl.text) ?? currentCafe.spanishLattePrice,
-                v60Price: double.tryParse(v60Ctrl.text) ?? currentCafe.v60Price,
-                espressoPrice: double.tryParse(espressoCtrl.text) ?? currentCafe.espressoPrice,
-              );
-              _syncCafeUpdate(currentCafe, updated);
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Menu prices updated successfully!'),
-                  backgroundColor: AppTheme.primaryCaramel,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
-            child: const Text('Save Changes'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -210,9 +142,9 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
               address: '${user.managedNeighborhood ?? 'Seef'} District, Bahrain',
               openingHours: '07:00 AM - 11:30 PM',
               seatingCapacity: _seats,
-              spanishLattePrice: _spanishLattePrice,
-              espressoPrice: _espressoPrice,
-              v60Price: _v60Price,
+              spanishLattePrice: 2.200,
+              espressoPrice: 1.300,
+              v60Price: 2.400,
               wifiSpeedTier: _wifiTier,
               hasPowerOutlets: _outletsAvailable,
               noiseLevel: _noiseLevel,
@@ -560,7 +492,7 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
 
         const SizedBox(height: 18),
 
-        // Live Menu Pricing Card
+        // Live Roastery Menu Preview Card
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -570,29 +502,87 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Drink Prices (BHD)', style: theme.textTheme.titleMedium),
-                    TextButton.icon(
-                      onPressed: () => _showPriceUpdateDialog(liveCafe),
-                      icon: const Icon(Icons.edit, size: 16),
-                      label: const Text('Edit Prices'),
+                    Text(
+                      'Roastery Menu Highlights',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      '${liveCafe.menu.length} items',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.primaryCaramel,
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildPriceTile('Spanish Latte', liveCafe.formattedSpanishLatte),
+                const SizedBox(height: 10),
+                if (liveCafe.menu.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'No menu items added yet. Tap below to manage menu.',
+                      style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildPriceTile('Specialty V60', liveCafe.formattedV60),
+                  )
+                else
+                  for (final item in liveCafe.menu.take(4))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                Text(
+                                  item.category,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppTheme.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            item.formattedPrice,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: AppTheme.primaryCaramel,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildPriceTile('Espresso', liveCafe.formattedEspresso),
-                    ),
-                  ],
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
+                    label: const Text('Manage Full Roastery Menu'),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => OwnerMenuCrudScreen(
+                            cafeId: liveCafe.id,
+                            cafeName: liveCafe.name,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
@@ -658,26 +648,6 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
         ),
         trailing,
       ],
-    );
-  }
-
-  Widget _buildPriceTile(String name, String price) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-      decoration: BoxDecoration(
-        color: AppTheme.creamOatMilk,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        children: [
-          Text(name, style: const TextStyle(fontSize: 11, color: AppTheme.textMuted)),
-          const SizedBox(height: 4),
-          Text(
-            price,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.deepEspresso),
-          ),
-        ],
-      ),
     );
   }
 }

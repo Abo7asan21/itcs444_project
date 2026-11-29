@@ -22,7 +22,7 @@ class CafeMenuItem {
 
   String get formattedPrice => '${priceBHD.toStringAsFixed(3)} BHD';
 
-  Map<String, Object?> toMap() {
+  Map<String, dynamic> toMap() {
     return {
       'id': id,
       'name': name,
@@ -35,19 +35,19 @@ class CafeMenuItem {
     };
   }
 
-  factory CafeMenuItem.fromMap(Map<String, Object?> map) {
+  factory CafeMenuItem.fromMap(Map<String, dynamic> map) {
     return CafeMenuItem(
-      id: map['id'] as String? ?? '',
-      name: map['name'] as String? ?? '',
-      category: map['category'] as String? ?? 'Signature Drinks',
+      id: map['id']?.toString() ?? '',
+      name: map['name']?.toString() ?? '',
+      category: map['category']?.toString() ?? 'Signature Drinks',
       priceBHD: (map['priceBHD'] as num?)?.toDouble() ?? 0.0,
-      description: map['description'] as String? ?? '',
-      beanOrigin: map['beanOrigin'] as String? ?? '',
-      tastingNotes: (map['tastingNotes'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const <String>[],
-      imageUrl: map['imageUrl'] as String? ?? '',
+      description: map['description']?.toString() ?? '',
+      beanOrigin: map['beanOrigin']?.toString() ?? '',
+      tastingNotes: List<String>.from(
+        (map['tastingNotes'] as List<dynamic>? ?? const [])
+            .map((e) => e.toString()),
+      ),
+      imageUrl: map['imageUrl']?.toString() ?? '',
     );
   }
 }

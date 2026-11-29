@@ -228,17 +228,27 @@ class _OwnerOrdersScreenState extends State<OwnerOrdersScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF261B14) : AppTheme.creamOatMilk,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: isDark ? Colors.white24 : AppTheme.warmBorder),
-                  ),
-                  child: Text(
-                    order.paymentMethod,
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
-                  ),
+                Builder(
+                  builder: (context) {
+                    final isOnline = order.paymentMethod.toLowerCase().contains('online');
+                    final payColor = isOnline ? AppTheme.successGreen : const Color(0xFFF57C00);
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: payColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: payColor.withValues(alpha: 0.45)),
+                      ),
+                      child: Text(
+                        order.paymentMethod,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: payColor,
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 Text(
                   order.formattedTotal,
@@ -290,7 +300,7 @@ class _OwnerOrdersScreenState extends State<OwnerOrdersScreen> {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     icon: const Icon(Icons.coffee_maker_rounded, size: 15),
-                    label: const Text('Accept & Prepare', style: TextStyle(fontSize: 12)),
+                    label: const Text('Start Preparing', style: TextStyle(fontSize: 12)),
                     onPressed: () => _orderService.updateOrderStatus(order.id, 'Preparing'),
                   )
                 else if (order.status == 'Preparing')
