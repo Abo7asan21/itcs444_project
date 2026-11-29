@@ -9,14 +9,18 @@ import 'package:itcs444_project/main.dart';
 import 'package:itcs444_project/models/user_profile.dart';
 import 'package:itcs444_project/screens/customer/cafe_details_screen.dart';
 import 'package:itcs444_project/screens/customer/cafe_reviews_screen.dart';
+import 'package:itcs444_project/screens/customer/cart_screen.dart';
 import 'package:itcs444_project/screens/customer/customer_passes_screen.dart';
+import 'package:itcs444_project/screens/customer/item_details_screen.dart';
 import 'package:itcs444_project/screens/owner/barista_session_workflow.dart';
 import 'package:itcs444_project/screens/owner/coffee_pass_crud_screen.dart';
 import 'package:itcs444_project/screens/owner/financial_analytics_screen.dart';
+import 'package:itcs444_project/screens/owner/owner_orders_screen.dart';
 import 'package:itcs444_project/services/auth_service.dart';
 import 'package:itcs444_project/services/booking_service.dart';
 import 'package:itcs444_project/services/comparison_service.dart';
 import 'package:itcs444_project/services/financial_and_review_service.dart';
+import 'package:itcs444_project/services/order_service.dart';
 import 'package:itcs444_project/services/pass_lifecycle_service.dart';
 import 'package:itcs444_project/services/theme_service.dart';
 import 'package:itcs444_project/widgets/shimmer_loading_skeleton.dart';
@@ -1002,5 +1006,96 @@ void main() {
     expect(find.text('New Branch'), findsOneWidget);
     expect(find.text('0.000 BHD'), findsAtLeastNWidgets(1));
     expect(find.text('No expenses logged yet'), findsOneWidget);
+  });
+
+  testWidgets('Cafe Ordering & Kitchen Workflow: ItemDetails -> CartScreen -> OwnerOrdersScreen', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final orderService = OrderService();
+    orderService.clearCart();
+
+    final cafe = MockCoffeeData.mockCafes.first;
+    final menuItem = cafe.menu.first;
+
+    // 1. ItemDetailsScreen: select Medium size, increment quantity to 2, add to cart
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ItemDetailsScreen(cafe: cafe, item: menuItem),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(menuItem.name), findsAtLeastNWidgets(1));
+
+    await tester.tap(find.textContaining('Medium'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('Add to Cart'));
+    await tester.pumpAndSettle();
+
+    expect(orderService.cartCount, 2);
+
+    // 2. CartScreen: select Pay in Branch upon Receipt and place order
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: const CartScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(menuItem.name), findsOneWidget);
+
+    await tester.tap(find.text('Pay in Branch upon Receipt'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('Place Order'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Order Placed!'), findsOneWidget);
+    expect(orderService.cartCount, 0);
+
+    // Dismiss success dialog
+    await tester.tap(find.text('Awesome!'));
+    await tester.pumpAndSettle();
+
+    // 3. OwnerOrdersScreen: verify order appears with Received badge and advances through statuses
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: Scaffold(
+          body: OwnerOrdersScreen(
+            cafeId: cafe.id,
+            cafeName: cafe.name,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Received'), findsAtLeastNWidgets(1));
+    expect(find.text('Accept & Prepare'), findsOneWidget);
+
+    await tester.tap(find.text('Accept & Prepare'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Preparing'), findsAtLeastNWidgets(1));
+    expect(find.text('Mark as Ready'), findsOneWidget);
+
+    await tester.tap(find.text('Mark as Ready'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ready'), findsAtLeastNWidgets(1));
+    expect(find.text('Complete Order'), findsOneWidget);
+
+    await tester.tap(find.text('Complete Order'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Completed'), findsAtLeastNWidgets(1));
   });
 }

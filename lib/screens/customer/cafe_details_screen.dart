@@ -5,7 +5,10 @@ import '../../models/cafe_branch.dart';
 import '../../models/cafe_menu_item.dart';
 import '../../services/comparison_service.dart';
 import '../../services/financial_and_review_service.dart';
+import '../../services/order_service.dart';
 import 'cafe_reviews_screen.dart';
+import 'cart_screen.dart';
+import 'item_details_screen.dart';
 import 'table_booking_screen.dart';
 
 class CafeDetailsScreen extends StatefulWidget {
@@ -311,6 +314,36 @@ class _CafeDetailsScreenState extends State<CafeDetailsScreen> {
                           );
                         },
                       ),
+                      const SizedBox(width: 8),
+                      ListenableBuilder(
+                        listenable: OrderService(),
+                        builder: (context, _) {
+                          final cartCount = OrderService().cartCount;
+                          return Material(
+                            color: Colors.black.withValues(alpha: 0.48),
+                            shape: const CircleBorder(),
+                            child: IconButton(
+                              tooltip: 'View Cart',
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const CartScreen()),
+                                );
+                              },
+                              icon: Badge(
+                                isLabelVisible: cartCount > 0,
+                                label: Text('$cartCount', style: const TextStyle(fontSize: 10)),
+                                backgroundColor: AppTheme.primaryCaramel,
+                                child: const Icon(
+                                  Icons.shopping_bag_outlined,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ],
@@ -545,8 +578,18 @@ class _CafeDetailsScreenState extends State<CafeDetailsScreen> {
 
   Widget _buildMenuItemCard(BuildContext context, CafeMenuItem item, bool isDark) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ItemDetailsScreen(cafe: widget.cafe, item: item),
+            ),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -643,6 +686,7 @@ class _CafeDetailsScreenState extends State<CafeDetailsScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

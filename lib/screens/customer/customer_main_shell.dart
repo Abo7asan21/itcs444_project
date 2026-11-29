@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
 import '../../services/comparison_service.dart';
+import '../../services/order_service.dart';
 import '../../widgets/theme_toggle_button.dart';
 import 'cafe_comparison_screen.dart';
+import 'cart_screen.dart';
 import 'customer_dashboard.dart';
 import 'customer_passes_screen.dart';
 import 'customer_profile_screen.dart';
@@ -96,6 +98,27 @@ class _CustomerMainShellState extends State<CustomerMainShell> {
         ),
         actions: [
           const ThemeToggleButton(),
+          ListenableBuilder(
+            listenable: OrderService(),
+            builder: (context, _) {
+              final count = OrderService().cartCount;
+              return IconButton(
+                tooltip: 'Coffee Cart',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CartScreen()),
+                  );
+                },
+                icon: Badge(
+                  isLabelVisible: count > 0,
+                  label: Text('$count', style: const TextStyle(fontSize: 10)),
+                  backgroundColor: AppTheme.primaryCaramel,
+                  child: const Icon(Icons.shopping_bag_outlined, color: AppTheme.primaryCaramel),
+                ),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'My Coffee Passes & Cup Counter',
             icon: const Icon(Icons.confirmation_number_outlined, color: AppTheme.primaryCaramel),

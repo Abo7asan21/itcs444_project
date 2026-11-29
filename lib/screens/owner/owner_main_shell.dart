@@ -5,6 +5,7 @@ import '../../widgets/theme_toggle_button.dart';
 import 'branch_management_screen.dart';
 import 'financial_analytics_screen.dart';
 import 'owner_dashboard.dart';
+import 'owner_orders_screen.dart';
 import 'owner_passes_bookings_screen.dart';
 
 class OwnerMainShell extends StatefulWidget {
@@ -32,6 +33,7 @@ class _OwnerMainShellState extends State<OwnerMainShell> {
     'Cafe Owner & Barista Console',
     'Branch Specifications Setup',
     'Passes & Reservations',
+    'Orders & Kitchen',
   ];
 
   @override
@@ -45,6 +47,7 @@ class _OwnerMainShellState extends State<OwnerMainShell> {
       const OwnerOverviewView(),
       const BranchManagementScreen(),
       OwnerPassesBookingsScreen(cafeId: cafeId, cafeName: cafeName),
+      OwnerOrdersScreen(cafeId: cafeId, cafeName: cafeName),
     ];
 
     return Scaffold(
@@ -149,6 +152,11 @@ class _OwnerMainShellState extends State<OwnerMainShell> {
             icon: Icon(Icons.confirmation_number_outlined),
             activeIcon: Icon(Icons.confirmation_number_rounded),
             label: 'Passes',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.receipt_long_outlined),
+            activeIcon: Icon(Icons.receipt_long_rounded),
+            label: 'Orders',
           ),
         ],
       ),
