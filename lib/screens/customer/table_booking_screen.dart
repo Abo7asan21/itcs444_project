@@ -78,6 +78,17 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
       return;
     }
 
+    if (!_bookingService.isSlotAvailable(widget.cafe.id, _selectedDate, _selectedTimeSlot!)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This time slot is already booked or blocked. Please choose another.'),
+          backgroundColor: AppTheme.alertRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     final user = AuthService().currentUser;
     final customerName = user?.name ?? 'Salem Al-Haddad';
     final customerPhone = user?.phone ?? '39123456';
@@ -225,34 +236,62 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
                 ],
               ),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: BookingService.standardTimeSlots.map((slot) {
-                  final isAvailable = _bookingService.isSlotAvailable(widget.cafe.id, _selectedDate, slot);
-                  final isSelected = _selectedTimeSlot == slot;
+              StreamBuilder<List<TableBooking>>(
+                stream: _bookingService.streamBookingsForCafe(widget.cafe.id),
+                initialData: _bookingService.getBookingsForCafe(widget.cafe.id),
+                builder: (context, bookingsSnap) {
+                  return StreamBuilder<List<BlockedSlot>>(
+                    stream: _bookingService.streamBlockedSlotsForCafe(widget.cafe.id),
+                    initialData: _bookingService.allBlockedSlots
+                        .where((s) => s.cafeId == widget.cafe.id)
+                        .toList(),
+                    builder: (context, blockedSnap) {
+                      final liveBookings = bookingsSnap.data ?? const <TableBooking>[];
+                      final liveBlocked = blockedSnap.data ?? const <BlockedSlot>[];
 
-                  return ChoiceChip(
-                    label: Text(slot),
-                    selected: isSelected,
-                    selectedColor: AppTheme.primaryCaramel,
-                    disabledColor: const Color(0xFFE8E5E0),
-                    labelStyle: TextStyle(
-                      color: !isAvailable
-                          ? const Color(0xFF9E9E9E)
-                          : isSelected
-                              ? Colors.white
-                              : AppTheme.deepEspresso,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                      fontSize: 12,
-                    ),
-                    onSelected: isAvailable
-                        ? (selected) {
-                            if (selected) setState(() => _selectedTimeSlot = slot);
-                          }
-                        : null,
+                      return Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: BookingService.standardTimeSlots.map((slot) {
+                          final isBooked = liveBookings.any((b) =>
+                              b.bookingDate.year == _selectedDate.year &&
+                              b.bookingDate.month == _selectedDate.month &&
+                              b.bookingDate.day == _selectedDate.day &&
+                              b.timeSlot == slot &&
+                              b.isActive);
+                          final isBlocked = liveBlocked.any((s) =>
+                              s.date.year == _selectedDate.year &&
+                              s.date.month == _selectedDate.month &&
+                              s.date.day == _selectedDate.day &&
+                              s.timeSlot == slot);
+                          final isAvailable = !isBooked && !isBlocked;
+                          final isSelected = _selectedTimeSlot == slot;
+
+                          return ChoiceChip(
+                            label: Text(slot),
+                            selected: isSelected,
+                            selectedColor: AppTheme.primaryCaramel,
+                            disabledColor: const Color(0xFFE8E5E0),
+                            labelStyle: TextStyle(
+                              color: !isAvailable
+                                  ? const Color(0xFF9E9E9E)
+                                  : isSelected
+                                      ? Colors.white
+                                      : AppTheme.deepEspresso,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                              fontSize: 12,
+                            ),
+                            onSelected: isAvailable
+                                ? (selected) {
+                                    if (selected) setState(() => _selectedTimeSlot = slot);
+                                  }
+                                : null,
+                          );
+                        }).toList(),
+                      );
+                    },
                   );
-                }).toList(),
+                },
               ),
               const SizedBox(height: 22),
 

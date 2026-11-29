@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import '../models/booking_and_pass_models.dart';
+import 'booking_service.dart';
 
 DateTime _parseLifecycleDate(dynamic raw) {
   if (raw is Timestamp) return raw.toDate();
@@ -600,6 +602,31 @@ class PassLifecycleService extends ChangeNotifier {
     return _sessions.where((s) => s.cafeId == cafeId).toList();
   }
 
+  /// Automatically enqueues a newly created [TableBooking] into the barista's
+  /// live work queue (`Scheduled` -> `In Progress` -> `Completed`).
+  void enqueueBookingSession(TableBooking booking) {
+    final sessionId = 'sess_${booking.id}';
+    final session = BaristaServiceSession(
+      id: sessionId,
+      cafeId: booking.cafeId,
+      cafeName: booking.cafeName,
+      customerName: booking.customerName,
+      customerPhone: booking.customerPhone,
+      bookingId: booking.id,
+      serviceType: 'Table Reservation',
+      details: '${booking.seatingZone} • ${booking.guestCount} Guests • ${booking.timeSlot}',
+      status: BaristaWorkStatus.scheduled,
+      createdAt: DateTime.now(),
+    );
+
+    _sessions.insert(0, session);
+    notifyListeners();
+
+    if (_useFirebase) {
+      unawaited(_sessionsCol.doc(sessionId).set(session.toMap()));
+    }
+  }
+
   int getCompletedSessionsCountForCafe(String cafeId) {
     return _dailyCompletedCounters[cafeId] ?? 0;
   }
@@ -609,6 +636,7 @@ class PassLifecycleService extends ChangeNotifier {
     BaristaWorkStatus newStatus, {
     String? proofPhotoUrl,
     String? passSubscriptionIdOverride,
+    String? bookingIdOverride,
     String? detailsOverride,
   }) {
     final index = _sessions.indexWhere((s) => s.id == sessionId);
@@ -616,11 +644,13 @@ class PassLifecycleService extends ChangeNotifier {
     final now = DateTime.now();
 
     String? passId = passSubscriptionIdOverride;
+    String? bookingId = bookingIdOverride;
     String details = detailsOverride ?? 'Specialty Coffee Order';
 
     if (index != -1) {
       final current = _sessions[index];
       passId ??= current.passSubscriptionId;
+      bookingId ??= current.bookingId;
       details = current.details;
 
       _sessions[index] = current.copyWith(
@@ -631,6 +661,15 @@ class PassLifecycleService extends ChangeNotifier {
 
       if (isNowCompleted) {
         _dailyCompletedCounters[current.cafeId] = (_dailyCompletedCounters[current.cafeId] ?? 0) + 1;
+      }
+    }
+
+    // Sync linked TableBooking status so Customer Profile ("My Table Reservations") updates live
+    if (bookingId != null && bookingId.isNotEmpty) {
+      if (newStatus == BaristaWorkStatus.inProgress) {
+        BookingService().updateBookingStatus(bookingId, BookingStatus.seated);
+      } else if (isNowCompleted) {
+        BookingService().updateBookingStatus(bookingId, BookingStatus.completed);
       }
     }
 

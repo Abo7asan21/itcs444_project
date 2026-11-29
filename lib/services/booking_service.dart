@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import '../models/booking_and_pass_models.dart';
+import 'pass_lifecycle_service.dart';
 
 /// Central reactive service managing cafe table bookings, scheduling,
 /// barista slot blocking, and coffee pass offerings via Cloud Firestore streams
@@ -268,6 +269,7 @@ class BookingService extends ChangeNotifier {
     if (_useFirebase) {
       unawaited(_bookingsCol.doc(docId).set(booking.toMap()));
     }
+    PassLifecycleService().enqueueBookingSession(booking);
     return booking;
   }
 

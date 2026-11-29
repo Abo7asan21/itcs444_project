@@ -351,7 +351,13 @@ class _BaristaSessionWorkflowViewState extends State<BaristaSessionWorkflowView>
                     icon: const Icon(Icons.play_arrow_rounded, size: 16),
                     label: const Text('Start Brewing / Seating', style: TextStyle(fontSize: 11)),
                     onPressed: () {
-                      _lifecycleService.advanceSessionStatus(session.id, BaristaWorkStatus.inProgress);
+                      _lifecycleService.advanceSessionStatus(
+                        session.id,
+                        BaristaWorkStatus.inProgress,
+                        bookingIdOverride: session.bookingId,
+                        passSubscriptionIdOverride: session.passSubscriptionId,
+                        detailsOverride: session.details,
+                      );
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text('Order for ${session.customerName} is now In Progress!'),
@@ -559,12 +565,19 @@ class _BaristaSessionWorkflowViewState extends State<BaristaSessionWorkflowView>
                       session.id,
                       BaristaWorkStatus.completed,
                       proofPhotoUrl: selectedPhoto,
+                      bookingIdOverride: session.bookingId,
+                      passSubscriptionIdOverride: session.passSubscriptionId,
+                      detailsOverride: session.details,
                     );
                     Navigator.pop(ctx);
 
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Session Completed & 1 Cup Deducted from Pass!'),
+                      SnackBar(
+                        content: Text(
+                          session.passSubscriptionId != null
+                              ? 'Session Completed & 1 Cup Deducted from Pass!'
+                              : 'Table Session Completed!',
+                        ),
                         backgroundColor: AppTheme.successGreen,
                         behavior: SnackBarBehavior.floating,
                       ),
