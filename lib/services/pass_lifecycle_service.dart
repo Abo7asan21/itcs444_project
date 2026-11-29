@@ -448,6 +448,17 @@ class PassLifecycleService extends ChangeNotifier {
     });
   }
 
+  Stream<List<CustomerPassSubscription>> streamPassesForCafe(String cafeId) {
+    if (!_useFirebase) {
+      return Stream<List<CustomerPassSubscription>>.value(getPassesForCafe(cafeId));
+    }
+    return _passesCol.where('cafeId', isEqualTo: cafeId).snapshots().map((snap) {
+      return snap.docs
+          .map((d) => CustomerPassSubscription.fromMap(d.data(), docId: d.id))
+          .toList();
+    });
+  }
+
   Stream<List<BaristaServiceSession>> streamSessionsForCafe(String cafeId) {
     if (!_useFirebase) {
       return Stream<List<BaristaServiceSession>>.value(getSessionsForCafe(cafeId));

@@ -769,10 +769,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Verify gross revenue and growth badge
+    // Verify dynamic gross revenue and live badge
     expect(find.text('Financial & Revenue Hub'), findsOneWidget);
-    expect(find.text('2,845.500 BHD'), findsOneWidget);
-    expect(find.text('+14.2% vs last mo'), findsOneWidget);
+    expect(find.text('Live Revenue'), findsOneWidget);
+    expect(find.text('Total Gross Revenue'), findsOneWidget);
 
     // Verify 6-month chart labels
     expect(find.text('6-Month Revenue Trend'), findsOneWidget);
@@ -982,5 +982,25 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Dynamic Branch Stats: new cafe branch (668 Cafe) starts at 0.000 BHD and empty expenses', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: FinancialAnalyticsScreen(
+          cafeId: 'cafe_668_new',
+          cafeName: '668 Cafe',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('New Branch'), findsOneWidget);
+    expect(find.text('0.000 BHD'), findsAtLeastNWidgets(1));
+    expect(find.text('No expenses logged yet'), findsOneWidget);
   });
 }

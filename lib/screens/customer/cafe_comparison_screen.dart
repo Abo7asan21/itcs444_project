@@ -17,8 +17,10 @@ class CafeComparisonScreen extends StatefulWidget {
 class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
   final ComparisonService _service = ComparisonService();
 
+  List<CafeBranch> _liveCafes = MockCoffeeData.mockCafes;
+
   void _showAddCafePicker() {
-    final allCafes = MockCoffeeData.mockCafes;
+    final allCafes = _liveCafes;
     final selectedIds = _service.selectedCafeIds;
     final availableCafes = allCafes.where((c) => !selectedIds.contains(c.id)).toList();
 
@@ -321,6 +323,7 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
           initialData: MockCoffeeData.mockCafes,
           builder: (context, snapshot) {
             final allCafes = snapshot.data ?? MockCoffeeData.mockCafes;
+            _liveCafes = allCafes;
             final cafes = _service.resolveSelectedCafes(allCafes);
 
             return SingleChildScrollView(

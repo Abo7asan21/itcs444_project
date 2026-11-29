@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import '../data/mock_coffee_data.dart';
 import '../models/cafe_branch.dart';
 import 'booking_service.dart';
@@ -31,9 +32,36 @@ class CafeRepository {
         return List<CafeBranch>.from(MockCoffeeData.mockCafes);
       }
       return snapshot.docs
-          .map((doc) => CafeBranch.fromMap(doc.data()))
+          .map((doc) => CafeBranch.fromMap(doc.data(), docId: doc.id))
           .toList();
     });
+  }
+
+  /// Streams a single cafe branch by [cafeId] in real time from Firestore.
+  Stream<CafeBranch?> getCafeStream(String cafeId) {
+    if (!_useFirebase) {
+      return Stream<CafeBranch?>.value(MockCoffeeData.getCafeById(cafeId));
+    }
+
+    return _cafesCollection.doc(cafeId).snapshots().map((doc) {
+      if (!doc.exists || doc.data() == null) {
+        return MockCoffeeData.getCafeById(cafeId);
+      }
+      return CafeBranch.fromMap(doc.data()!, docId: doc.id);
+    });
+  }
+
+  /// Creates a new cafe branch in Firestore (e.g. when a Cafe Owner registers).
+  Future<void> createCafe(CafeBranch cafe) async {
+    MockCoffeeData.updateCafe(cafe);
+    if (!_useFirebase) return;
+    try {
+      await _cafesCollection.doc(cafe.id).set(cafe.toMap());
+      debugPrint('Successfully created cafe branch: ${cafe.name} with ID: ${cafe.id}');
+    } catch (e) {
+      debugPrint('Error creating cafe in Firestore: $e');
+      rethrow;
+    }
   }
 
   /// Updates a cafe branch's specifications, prices, or photos in Firestore.

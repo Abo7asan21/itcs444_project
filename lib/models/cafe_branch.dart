@@ -124,9 +124,9 @@ class CafeBranch {
   }
 
   /// Creates a [CafeBranch] instance from a map.
-  factory CafeBranch.fromMap(Map<String, Object?> map) {
+  factory CafeBranch.fromMap(Map<String, Object?> map, {String? docId}) {
     return CafeBranch(
-      id: map['id'] as String? ?? '',
+      id: (docId != null && docId.isNotEmpty) ? docId : (map['id'] as String? ?? ''),
       name: map['name'] as String? ?? '',
       neighborhood: map['neighborhood'] as String? ?? '',
       address: map['address'] as String? ?? '',
@@ -150,8 +150,8 @@ class CafeBranch {
               .toList() ??
           const <String>[],
       menu: (map['menu'] as List<dynamic>?)
-              ?.whereType<Map<String, dynamic>>()
-              .map((item) => CafeMenuItem.fromMap(item))
+              ?.whereType<Map<dynamic, dynamic>>()
+              .map((item) => CafeMenuItem.fromMap(Map<String, Object?>.from(item)))
               .toList() ??
           const <CafeMenuItem>[],
     );

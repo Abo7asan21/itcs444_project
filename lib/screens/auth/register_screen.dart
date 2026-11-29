@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/cafe_branch.dart';
 import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
+import '../../services/cafe_repository.dart';
 import '../../widgets/image_picker_bottom_sheet.dart';
 import '../../widgets/user_avatar.dart';
 
@@ -69,6 +71,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     // Build new UserProfile based on role
     final newId = 'user_${DateTime.now().millisecondsSinceEpoch}';
+    final branchId = _selectedRole == UserRole.cafeOwner
+        ? 'cafe_${DateTime.now().millisecondsSinceEpoch}'
+        : null;
     final profile = UserProfile(
       id: newId,
       name: _nameController.text.trim(),
@@ -83,15 +88,50 @@ class _RegisterScreenState extends State<RegisterScreen> {
       managedNeighborhood: _selectedRole == UserRole.cafeOwner
           ? _selectedNeighborhood
           : null,
-      managedCafeId: _selectedRole == UserRole.cafeOwner
-          ? 'cafe_${DateTime.now().millisecondsSinceEpoch}'
-          : null,
+      managedCafeId: branchId,
     );
 
     final success = await AuthService().register(
       profile,
       _passwordController.text,
     );
+
+    if (success && _selectedRole == UserRole.cafeOwner && branchId != null) {
+      final newBranch = CafeBranch(
+        id: branchId,
+        name: _cafeNameController.text.trim(),
+        neighborhood: _selectedNeighborhood,
+        address: '$_selectedNeighborhood District, Bahrain',
+        openingHours: '07:00 AM - 11:00 PM',
+        seatingCapacity: 50,
+        spanishLattePrice: 2.200,
+        espressoPrice: 1.300,
+        v60Price: 2.400,
+        wifiSpeedTier: 'Fast (80 Mbps)',
+        hasPowerOutlets: true,
+        noiseLevel: 'Moderate',
+        hasOutdoorSeating: true,
+        hasParking: true,
+        rating: 4.8,
+        imageUrls: const [
+          'https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=800',
+        ],
+        categoryTags: const ['Specialty V60', 'Open Late'],
+      );
+      try {
+        await CafeRepository().createCafe(newBranch);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Account created, but failed to save cafe branch: $e'),
+              backgroundColor: AppTheme.alertRed,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    }
 
     if (!mounted) return;
     setState(() => _isLoading = false);

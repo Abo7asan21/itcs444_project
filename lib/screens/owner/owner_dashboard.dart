@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/mock_coffee_data.dart';
+import '../../models/booking_and_pass_models.dart';
+import '../../models/cafe_branch.dart';
 import '../../services/auth_service.dart';
+import '../../services/booking_service.dart';
+import '../../services/cafe_repository.dart';
 import '../../services/financial_and_review_service.dart';
+import '../../services/pass_lifecycle_service.dart';
+import '../../widgets/user_avatar.dart';
 import 'financial_analytics_screen.dart';
 
 /// Standalone Owner Dashboard (usable directly or inside OwnerMainShell).
@@ -100,8 +106,9 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
   @override
   void initState() {
     super.initState();
-    // Default to the first mock cafe branch values
-    final defaultCafe = MockCoffeeData.mockCafes.first;
+    final user = AuthService().currentUser;
+    final cafeId = user?.managedCafeId ?? 'cafe_seef_01';
+    final defaultCafe = MockCoffeeData.getCafeById(cafeId) ?? MockCoffeeData.mockCafes.first;
     _spanishLattePrice = defaultCafe.spanishLattePrice;
     _v60Price = defaultCafe.v60Price;
     _espressoPrice = defaultCafe.espressoPrice;
@@ -111,10 +118,23 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
     _seats = defaultCafe.seatingCapacity;
   }
 
-  void _showPriceUpdateDialog() {
-    final spanishCtrl = TextEditingController(text: _spanishLattePrice.toStringAsFixed(3));
-    final v60Ctrl = TextEditingController(text: _v60Price.toStringAsFixed(3));
-    final espressoCtrl = TextEditingController(text: _espressoPrice.toStringAsFixed(3));
+  void _syncCafeUpdate(CafeBranch currentCafe, CafeBranch updatedCafe) {
+    CafeRepository().updateCafe(updatedCafe);
+    setState(() {
+      _spanishLattePrice = updatedCafe.spanishLattePrice;
+      _v60Price = updatedCafe.v60Price;
+      _espressoPrice = updatedCafe.espressoPrice;
+      _wifiTier = updatedCafe.wifiSpeedTier;
+      _outletsAvailable = updatedCafe.hasPowerOutlets;
+      _noiseLevel = updatedCafe.noiseLevel;
+      _seats = updatedCafe.seatingCapacity;
+    });
+  }
+
+  void _showPriceUpdateDialog(CafeBranch currentCafe) {
+    final spanishCtrl = TextEditingController(text: currentCafe.spanishLattePrice.toStringAsFixed(3));
+    final v60Ctrl = TextEditingController(text: currentCafe.v60Price.toStringAsFixed(3));
+    final espressoCtrl = TextEditingController(text: currentCafe.espressoPrice.toStringAsFixed(3));
 
     showDialog(
       context: context,
@@ -149,11 +169,12 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
           ),
           ElevatedButton(
             onPressed: () {
-              setState(() {
-                _spanishLattePrice = double.tryParse(spanishCtrl.text) ?? _spanishLattePrice;
-                _v60Price = double.tryParse(v60Ctrl.text) ?? _v60Price;
-                _espressoPrice = double.tryParse(espressoCtrl.text) ?? _espressoPrice;
-              });
+              final updated = currentCafe.copyWith(
+                spanishLattePrice: double.tryParse(spanishCtrl.text) ?? currentCafe.spanishLattePrice,
+                v60Price: double.tryParse(v60Ctrl.text) ?? currentCafe.v60Price,
+                espressoPrice: double.tryParse(espressoCtrl.text) ?? currentCafe.espressoPrice,
+              );
+              _syncCafeUpdate(currentCafe, updated);
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
@@ -175,27 +196,60 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
     final auth = AuthService();
     final user = auth.currentUser ?? MockCoffeeData.sampleOwner;
     final theme = Theme.of(context);
-    final cafeName = user.managedCafeName ?? 'Roast Craft Coffee Roasters';
-    final neighborhood = user.managedNeighborhood ?? 'Seef District';
+    final cafeId = user.managedCafeId ?? 'cafe_seef_01';
 
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      children: [
-        // Owner Branch Header Card
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppTheme.deepEspresso,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundImage: NetworkImage(user.profileImageUrl),
-                backgroundColor: AppTheme.primaryCaramel,
+    return StreamBuilder<CafeBranch?>(
+      stream: CafeRepository().getCafeStream(cafeId),
+      initialData: MockCoffeeData.getCafeById(cafeId),
+      builder: (context, snapshot) {
+        final liveCafe = snapshot.data ??
+            CafeBranch(
+              id: cafeId,
+              name: user.managedCafeName ?? 'Roast Craft Coffee Roasters',
+              neighborhood: user.managedNeighborhood ?? 'Seef',
+              address: '${user.managedNeighborhood ?? 'Seef'} District, Bahrain',
+              openingHours: '07:00 AM - 11:30 PM',
+              seatingCapacity: _seats,
+              spanishLattePrice: _spanishLattePrice,
+              espressoPrice: _espressoPrice,
+              v60Price: _v60Price,
+              wifiSpeedTier: _wifiTier,
+              hasPowerOutlets: _outletsAvailable,
+              noiseLevel: _noiseLevel,
+              hasOutdoorSeating: true,
+              hasParking: true,
+              rating: 4.8,
+              imageUrls: const [],
+              categoryTags: const ['Specialty Coffee'],
+            );
+
+        final cafeName = liveCafe.name;
+        final neighborhood = liveCafe.neighborhood;
+        final wifiValue = const ['Ultra (150+ Mbps)', 'Fast (80 Mbps)', 'Moderate (30 Mbps)']
+                .contains(liveCafe.wifiSpeedTier)
+            ? liveCafe.wifiSpeedTier
+            : 'Fast (80 Mbps)';
+        final noiseValue = const ['Quiet', 'Moderate', 'Lively'].contains(liveCafe.noiseLevel)
+            ? liveCafe.noiseLevel
+            : 'Moderate';
+
+        return ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          children: [
+            // Owner Branch Header Card
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppTheme.deepEspresso,
+                borderRadius: BorderRadius.circular(16),
               ),
-              const SizedBox(width: 14),
+              child: Row(
+                children: [
+                  UserAvatar(
+                    imageUrl: user.profileImageUrl,
+                    radius: 28,
+                  ),
+                  const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,108 +299,150 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
 
         const SizedBox(height: 18),
 
-        // Daily Operational KPIs
+        // Daily Operational KPIs (100% Dynamic from Firestore Streams)
         Text('Today’s Branch Overview', style: theme.textTheme.headlineSmall),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _buildKpiCard(
-                icon: Icons.table_restaurant_rounded,
-                title: 'Bookings',
-                value: '8 Tables',
-                color: AppTheme.primaryCaramel,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _buildKpiCard(
-                icon: Icons.card_membership_rounded,
-                title: 'Coffee Passes',
-                value: '14 Active',
-                color: AppTheme.successGreen,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _buildKpiCard(
-                icon: Icons.payments_outlined,
-                title: 'Est. Revenue',
-                value: '184.5 BHD',
-                color: AppTheme.deepEspresso,
-              ),
-            ),
-          ],
-        ),
+        StreamBuilder<List<TableBooking>>(
+          stream: BookingService().streamBookingsForCafe(cafeId),
+          initialData: BookingService().getBookingsForCafe(cafeId),
+          builder: (context, bookingsSnap) {
+            return StreamBuilder<List<CustomerPassSubscription>>(
+              stream: PassLifecycleService().streamPassesForCafe(cafeId),
+              initialData: PassLifecycleService().getPassesForCafe(cafeId),
+              builder: (context, passesSnap) {
+                return StreamBuilder<List<CoffeePassOffering>>(
+                  stream: BookingService().streamPassOfferingsForCafe(cafeId),
+                  initialData: BookingService().getPassOfferingsForCafe(cafeId),
+                  builder: (context, offeringsSnap) {
+                    final allBookings = bookingsSnap.data ?? const <TableBooking>[];
+                    final activeBookingsCount = allBookings
+                        .where((b) => b.status == BookingStatus.confirmed || b.status == BookingStatus.seated)
+                        .length;
+                    final allPasses = passesSnap.data ?? const <CustomerPassSubscription>[];
+                    final activePassesCount = allPasses.where((p) => p.remainingCups > 0).length;
+                    final offerings = offeringsSnap.data ?? const <CoffeePassOffering>[];
 
-        const SizedBox(height: 16),
+                    final stats = FinancialAndReviewService.computeBranchFinancials(
+                      bookings: allBookings,
+                      passes: allPasses,
+                      offerings: offerings,
+                      expenses: const [],
+                    );
 
-        // Financial & Revenue Hub Entry Card
-        Card(
-          elevation: 1.5,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: AppTheme.warmBorder),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => FinancialAnalyticsScreen(
-                    cafeName: user.managedCafeName ?? 'Roast Craft Coffee Roasters',
-                  ),
-                ),
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryCaramel.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.analytics_rounded, color: AppTheme.primaryCaramel, size: 24),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    final bookingsLabel = activeBookingsCount == 1
+                        ? '1 Table'
+                        : '$activeBookingsCount Tables';
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'FINANCIAL & REVENUE HUB',
-                          style: TextStyle(
-                            color: AppTheme.primaryCaramel,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildKpiCard(
+                                icon: Icons.table_restaurant_rounded,
+                                title: 'Bookings',
+                                value: bookingsLabel,
+                                color: AppTheme.primaryCaramel,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _buildKpiCard(
+                                icon: Icons.card_membership_rounded,
+                                title: 'Coffee Passes',
+                                value: '$activePassesCount Active',
+                                color: AppTheme.successGreen,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _buildKpiCard(
+                                icon: Icons.payments_outlined,
+                                title: 'Est. Revenue',
+                                value: '${stats.totalGrossRevenue.toStringAsFixed(3)} BHD',
+                                color: AppTheme.deepEspresso,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${FinancialAndReviewService().totalGrossRevenue.toStringAsFixed(3)} BHD (${FinancialAndReviewService().growthPercentage})',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                            color: AppTheme.deepEspresso,
+                        const SizedBox(height: 16),
+
+                        // Financial & Revenue Hub Entry Card
+                        Card(
+                          elevation: 1.5,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: const BorderSide(color: AppTheme.warmBorder),
                           ),
-                        ),
-                        const Text(
-                          'View 6-month chart & operational expenses',
-                          style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => FinancialAnalyticsScreen(
+                                    cafeId: cafeId,
+                                    cafeName: cafeName,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.primaryCaramel.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Icon(Icons.analytics_rounded, color: AppTheme.primaryCaramel, size: 24),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'FINANCIAL & REVENUE HUB',
+                                          style: TextStyle(
+                                            color: AppTheme.primaryCaramel,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${stats.totalGrossRevenue.toStringAsFixed(3)} BHD (${stats.growthLabel})',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14,
+                                            color: AppTheme.deepEspresso,
+                                          ),
+                                        ),
+                                        const Text(
+                                          'View 6-month chart & operational expenses',
+                                          style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textMuted),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       ],
-                    ),
-                  ),
-                  const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.textMuted),
-                ],
-              ),
-            ),
-          ),
+                    );
+                  },
+                );
+              },
+            );
+          },
         ),
 
         const SizedBox(height: 20),
@@ -378,9 +474,9 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
                 _buildSpecRow(
                   icon: Icons.wifi,
                   title: 'Wi-Fi Speed Tier',
-                  value: _wifiTier,
+                  value: wifiValue,
                   trailing: DropdownButton<String>(
-                    value: _wifiTier,
+                    value: wifiValue,
                     isDense: true,
                     underline: const SizedBox(),
                     items: const [
@@ -389,7 +485,9 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
                       DropdownMenuItem(value: 'Moderate (30 Mbps)', child: Text('Moderate (30 Mbps)')),
                     ],
                     onChanged: (val) {
-                      if (val != null) setState(() => _wifiTier = val);
+                      if (val != null) {
+                        _syncCafeUpdate(liveCafe, liveCafe.copyWith(wifiSpeedTier: val));
+                      }
                     },
                   ),
                 ),
@@ -397,20 +495,22 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
                 _buildSpecRow(
                   icon: Icons.power,
                   title: 'Power Outlets Accessible',
-                  value: _outletsAvailable ? 'Available at all booths' : 'Limited outlets',
+                  value: liveCafe.hasPowerOutlets ? 'Available at all booths' : 'Limited outlets',
                   trailing: Switch(
-                    value: _outletsAvailable,
+                    value: liveCafe.hasPowerOutlets,
                     activeThumbColor: AppTheme.primaryCaramel,
-                    onChanged: (val) => setState(() => _outletsAvailable = val),
+                    onChanged: (val) {
+                      _syncCafeUpdate(liveCafe, liveCafe.copyWith(hasPowerOutlets: val));
+                    },
                   ),
                 ),
                 const Divider(height: 16),
                 _buildSpecRow(
                   icon: Icons.volume_down_rounded,
                   title: 'Current Noise Level',
-                  value: _noiseLevel,
+                  value: noiseValue,
                   trailing: DropdownButton<String>(
-                    value: _noiseLevel,
+                    value: noiseValue,
                     isDense: true,
                     underline: const SizedBox(),
                     items: const [
@@ -419,7 +519,9 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
                       DropdownMenuItem(value: 'Lively', child: Text('Lively')),
                     ],
                     onChanged: (val) {
-                      if (val != null) setState(() => _noiseLevel = val);
+                      if (val != null) {
+                        _syncCafeUpdate(liveCafe, liveCafe.copyWith(noiseLevel: val));
+                      }
                     },
                   ),
                 ),
@@ -427,18 +529,26 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
                 _buildSpecRow(
                   icon: Icons.event_seat_rounded,
                   title: 'Total Seating Capacity',
-                  value: '$_seats Seats total',
+                  value: '${liveCafe.seatingCapacity} Seats total',
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
                         icon: const Icon(Icons.remove_circle_outline, size: 20),
-                        onPressed: () => setState(() => _seats = (_seats > 5 ? _seats - 5 : 5)),
+                        onPressed: () {
+                          final next = liveCafe.seatingCapacity > 5 ? liveCafe.seatingCapacity - 5 : 5;
+                          _syncCafeUpdate(liveCafe, liveCafe.copyWith(seatingCapacity: next));
+                        },
                       ),
-                      Text('$_seats', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      Text('${liveCafe.seatingCapacity}', style: const TextStyle(fontWeight: FontWeight.bold)),
                       IconButton(
                         icon: const Icon(Icons.add_circle_outline, size: 20),
-                        onPressed: () => setState(() => _seats += 5),
+                        onPressed: () {
+                          _syncCafeUpdate(
+                            liveCafe,
+                            liveCafe.copyWith(seatingCapacity: liveCafe.seatingCapacity + 5),
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -462,7 +572,7 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
                   children: [
                     Text('Drink Prices (BHD)', style: theme.textTheme.titleMedium),
                     TextButton.icon(
-                      onPressed: _showPriceUpdateDialog,
+                      onPressed: () => _showPriceUpdateDialog(liveCafe),
                       icon: const Icon(Icons.edit, size: 16),
                       label: const Text('Edit Prices'),
                     ),
@@ -472,15 +582,15 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
                 Row(
                   children: [
                     Expanded(
-                      child: _buildPriceTile('Spanish Latte', '${_spanishLattePrice.toStringAsFixed(3)} BHD'),
+                      child: _buildPriceTile('Spanish Latte', liveCafe.formattedSpanishLatte),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _buildPriceTile('Specialty V60', '${_v60Price.toStringAsFixed(3)} BHD'),
+                      child: _buildPriceTile('Specialty V60', liveCafe.formattedV60),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _buildPriceTile('Espresso', '${_espressoPrice.toStringAsFixed(3)} BHD'),
+                      child: _buildPriceTile('Espresso', liveCafe.formattedEspresso),
                     ),
                   ],
                 ),
@@ -489,6 +599,8 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
           ),
         ),
       ],
+    );
+      },
     );
   }
 

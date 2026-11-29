@@ -37,11 +37,14 @@ class _OwnerMainShellState extends State<OwnerMainShell> {
   @override
   Widget build(BuildContext context) {
     final auth = AuthService();
+    final user = auth.currentUser;
+    final cafeId = user?.managedCafeId ?? 'cafe_seef_01';
+    final cafeName = user?.managedCafeName ?? 'Roast Craft Coffee Roasters';
 
     final List<Widget> pages = [
       const OwnerOverviewView(),
       const BranchManagementScreen(),
-      const OwnerPassesBookingsScreen(),
+      OwnerPassesBookingsScreen(cafeId: cafeId, cafeName: cafeName),
     ];
 
     return Scaffold(
@@ -85,7 +88,12 @@ class _OwnerMainShellState extends State<OwnerMainShell> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const FinancialAnalyticsScreen()),
+                MaterialPageRoute(
+                  builder: (_) => FinancialAnalyticsScreen(
+                    cafeId: cafeId,
+                    cafeName: cafeName,
+                  ),
+                ),
               );
             },
           ),

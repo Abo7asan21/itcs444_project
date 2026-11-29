@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../models/booking_and_pass_models.dart';
 import '../../models/financial_and_review_models.dart';
+import '../../services/booking_service.dart';
 import '../../services/financial_and_review_service.dart';
+import '../../services/pass_lifecycle_service.dart';
 import '../../widgets/animated_counter_text.dart';
 
 class FinancialAnalyticsScreen extends StatefulWidget {
+  final String cafeId;
   final String cafeName;
 
   const FinancialAnalyticsScreen({
     super.key,
+    this.cafeId = 'cafe_seef_01',
     this.cafeName = 'Roast Craft Coffee Roasters',
   });
 
@@ -44,24 +49,42 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
         onPressed: () => _showLogExpenseDialog(context),
       ),
       body: ListenableBuilder(
-        listenable: _service,
+        listenable: Listenable.merge([_service, BookingService(), PassLifecycleService()]),
         builder: (context, _) {
           return StreamBuilder<List<ExpenseTransaction>>(
-            stream: _service.streamExpensesForCafe('cafe_seef_01'),
-            initialData: _service.allExpenses,
-            builder: (context, snapshot) {
-              final allCafeExpenses = snapshot.data ?? _service.allExpenses;
-              final liveTotalExpenses = allCafeExpenses.fold<double>(
-                0.0,
-                (total, e) => total + e.amountBHD,
-              );
-              final liveNetProfit = _service.totalGrossRevenue - liveTotalExpenses;
-              final filteredExpenses = _selectedStatusFilter == 'All'
-                  ? allCafeExpenses
-                  : allCafeExpenses
-                      .where((e) => e.status.displayName.toLowerCase() == _selectedStatusFilter.toLowerCase())
-                      .toList();
-              final monthlyPoints = _service.monthlyRevenue;
+            stream: _service.streamExpensesForCafe(widget.cafeId),
+            initialData: _service.allExpenses.where((e) => e.cafeId == widget.cafeId).toList(),
+            builder: (context, expensesSnap) {
+              return StreamBuilder<List<TableBooking>>(
+                stream: BookingService().streamBookingsForCafe(widget.cafeId),
+                initialData: BookingService().getBookingsForCafe(widget.cafeId),
+                builder: (context, bookingsSnap) {
+                  return StreamBuilder<List<CustomerPassSubscription>>(
+                    stream: PassLifecycleService().streamPassesForCafe(widget.cafeId),
+                    initialData: PassLifecycleService().getPassesForCafe(widget.cafeId),
+                    builder: (context, passesSnap) {
+                      return StreamBuilder<List<CoffeePassOffering>>(
+                        stream: BookingService().streamPassOfferingsForCafe(widget.cafeId),
+                        initialData: BookingService().getPassOfferingsForCafe(widget.cafeId),
+                        builder: (context, offeringsSnap) {
+                          final allCafeExpenses = expensesSnap.data ?? const <ExpenseTransaction>[];
+                          final allBookings = bookingsSnap.data ?? const <TableBooking>[];
+                          final allPasses = passesSnap.data ?? const <CustomerPassSubscription>[];
+                          final allOfferings = offeringsSnap.data ?? const <CoffeePassOffering>[];
+
+                          final stats = FinancialAndReviewService.computeBranchFinancials(
+                            bookings: allBookings,
+                            passes: allPasses,
+                            offerings: allOfferings,
+                            expenses: allCafeExpenses,
+                          );
+
+                          final filteredExpenses = _selectedStatusFilter == 'All'
+                              ? allCafeExpenses
+                              : allCafeExpenses
+                                  .where((e) => e.status.displayName.toLowerCase() == _selectedStatusFilter.toLowerCase())
+                                  .toList();
+                          final monthlyPoints = stats.monthlyPoints;
 
           return SingleChildScrollView(
             padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 96),
@@ -69,7 +92,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 1. Revenue Summary Header
-                _buildRevenueSummaryHeader(context, liveNetProfit),
+                _buildRevenueSummaryHeader(context, stats),
                 const SizedBox(height: 14),
 
                 // 3 Breakdown Cards
@@ -79,7 +102,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
                       child: _buildBreakdownCard(
                         icon: Icons.card_membership_rounded,
                         label: 'Passes',
-                        amount: '${_service.passesRevenue.toStringAsFixed(3)} BHD',
+                        amount: _formatBHD(stats.passesRevenue),
                         color: AppTheme.primaryCaramel,
                       ),
                     ),
@@ -88,7 +111,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
                       child: _buildBreakdownCard(
                         icon: Icons.table_restaurant_rounded,
                         label: 'Bookings',
-                        amount: '${_service.bookingsRevenue.toStringAsFixed(3)} BHD',
+                        amount: _formatBHD(stats.bookingsRevenue),
                         color: AppTheme.deepEspresso,
                       ),
                     ),
@@ -97,7 +120,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
                       child: _buildBreakdownCard(
                         icon: Icons.local_cafe_rounded,
                         label: 'Walk-ins',
-                        amount: '${_service.walkInsRevenue.toStringAsFixed(3)} BHD',
+                        amount: _formatBHD(stats.walkInsRevenue),
                         color: AppTheme.successGreen,
                       ),
                     ),
@@ -123,7 +146,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
                       ),
                     ),
                     Text(
-                      'Total: ${_formatBHD(liveTotalExpenses)}',
+                      'Total: ${_formatBHD(stats.totalExpenses)}',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -171,7 +194,9 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
                     ),
                     child: Center(
                       child: Text(
-                        'No $_selectedStatusFilter expenses recorded.',
+                        _selectedStatusFilter == 'All'
+                            ? 'No expenses logged yet'
+                            : 'No $_selectedStatusFilter expenses recorded.',
                         style: const TextStyle(color: AppTheme.textMuted, fontSize: 13),
                       ),
                     ),
@@ -184,6 +209,12 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
               ],
             ),
           );
+                        },
+                      );
+                    },
+                  );
+                },
+              );
             },
           );
         },
@@ -201,7 +232,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
     return '$intPart.${parts[1]} BHD';
   }
 
-  Widget _buildRevenueSummaryHeader(BuildContext context, double liveNetProfit) {
+  Widget _buildRevenueSummaryHeader(BuildContext context, BranchFinancialStats stats) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -247,7 +278,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
                     const Icon(Icons.trending_up_rounded, color: Color(0xFF81C784), size: 14),
                     const SizedBox(width: 4),
                     Text(
-                      '${_service.growthPercentage} vs last mo',
+                      stats.growthLabel,
                       style: const TextStyle(
                         color: Color(0xFF81C784),
                         fontSize: 11,
@@ -266,7 +297,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
           ),
           const SizedBox(height: 2),
           AnimatedCounterText(
-            targetValue: _service.totalGrossRevenue,
+            targetValue: stats.totalGrossRevenue,
             decimalPlaces: 3,
             formatWithCommas: true,
             suffix: ' BHD',
@@ -279,7 +310,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Est. Net Profit: ${_formatBHD(liveNetProfit)}',
+            'Est. Net Profit: ${_formatBHD(stats.netProfit)}',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.8),
               fontSize: 12,
@@ -642,6 +673,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
                     if (formKey.currentState?.validate() ?? false) {
                       final newExpense = ExpenseTransaction(
                         id: 'exp_${DateTime.now().millisecondsSinceEpoch}',
+                        cafeId: widget.cafeId,
                         title: titleController.text.trim(),
                         amountBHD: double.parse(amountController.text.trim()),
                         category: selectedCategory,

@@ -203,7 +203,9 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
                   ),
                   child: Center(
                     child: Text(
-                      'No $_selectedStatusFilter reservations found.',
+                      _selectedStatusFilter == 'All'
+                          ? 'No bookings yet for this branch'
+                          : 'No $_selectedStatusFilter reservations found.',
                       style: const TextStyle(color: AppTheme.textMuted, fontSize: 13),
                     ),
                   ),
