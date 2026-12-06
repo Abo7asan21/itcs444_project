@@ -423,14 +423,32 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
                   style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
                 ),
                 const SizedBox(width: 14),
-                const Icon(Icons.place_outlined, size: 14, color: AppTheme.textMuted),
-                const SizedBox(width: 4),
                 Expanded(
-                  child: Text(
-                    booking.seatingZone,
-                    style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryCaramel.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.event_seat_rounded, size: 13, color: AppTheme.primaryCaramel),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            booking.seatingZone,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.deepEspresso,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],

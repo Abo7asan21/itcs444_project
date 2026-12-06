@@ -9,6 +9,7 @@ class CafeBranch {
   final String openingHours;
   final int seatingCapacity;
   final String seatingComfort;
+  final List<String> availableSeatingZones;
 
   // Drink prices in Bahraini Dinar (BHD)
   final double spanishLattePrice;
@@ -36,6 +37,10 @@ class CafeBranch {
     required this.openingHours,
     required this.seatingCapacity,
     this.seatingComfort = 'Not rated',
+    this.availableSeatingZones = const [
+      'Quiet Study Booth (Outlets)',
+      'Main Lounge',
+    ],
     required this.spanishLattePrice,
     required this.espressoPrice,
     required this.v60Price,
@@ -67,6 +72,7 @@ class CafeBranch {
     String? openingHours,
     int? seatingCapacity,
     String? seatingComfort,
+    List<String>? availableSeatingZones,
     double? spanishLattePrice,
     double? espressoPrice,
     double? v60Price,
@@ -88,6 +94,8 @@ class CafeBranch {
       openingHours: openingHours ?? this.openingHours,
       seatingCapacity: seatingCapacity ?? this.seatingCapacity,
       seatingComfort: seatingComfort ?? this.seatingComfort,
+      availableSeatingZones:
+          availableSeatingZones ?? this.availableSeatingZones,
       spanishLattePrice: spanishLattePrice ?? this.spanishLattePrice,
       espressoPrice: espressoPrice ?? this.espressoPrice,
       v60Price: v60Price ?? this.v60Price,
@@ -113,6 +121,7 @@ class CafeBranch {
       'openingHours': openingHours,
       'seatingCapacity': seatingCapacity,
       'seatingComfort': seatingComfort,
+      'availableSeatingZones': availableSeatingZones,
       'spanishLattePrice': spanishLattePrice,
       'espressoPrice': espressoPrice,
       'v60Price': v60Price,
@@ -138,6 +147,10 @@ class CafeBranch {
       openingHours: map['openingHours'] as String? ?? '',
       seatingCapacity: (map['seatingCapacity'] as num?)?.toInt() ?? 0,
       seatingComfort: map['seatingComfort'] as String? ?? 'Not rated',
+      availableSeatingZones: (map['availableSeatingZones'] as List<dynamic>?)
+              ?.map((item) => item.toString())
+              .toList() ??
+          const <String>['Quiet Study Booth (Outlets)', 'Main Lounge'],
       spanishLattePrice: (map['spanishLattePrice'] as num?)?.toDouble() ?? 0.0,
       espressoPrice: (map['espressoPrice'] as num?)?.toDouble() ?? 0.0,
       v60Price: (map['v60Price'] as num?)?.toDouble() ?? 0.0,

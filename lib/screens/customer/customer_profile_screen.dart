@@ -606,13 +606,16 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Favorite Specialty Drinks',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: AppTheme.deepEspresso,
+            Expanded(
+              child: Text(
+                'Favorite Specialty Drinks',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.deepEspresso,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '${_favoriteDrinks.length} Curated',
               style: const TextStyle(
@@ -842,10 +845,30 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              booking.seatingZone,
-              style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryCaramel.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.event_seat_rounded, size: 14, color: AppTheme.primaryCaramel),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      booking.seatingZone,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.deepEspresso,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
             if (booking.isActive) ...[
               const SizedBox(height: 10),

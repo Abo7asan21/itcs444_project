@@ -643,6 +643,9 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
     final minEspressoPrice = cafes
         .map((c) => c.espressoPrice)
         .reduce((a, b) => a < b ? a : b);
+    final maxSeatingCapacity = cafes
+        .map((c) => c.seatingCapacity)
+        .reduce((a, b) => a > b ? a : b);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -665,15 +668,6 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                   text: c.formattedSpanishLatte,
                   isBest: isLowest,
                   badge: isLowest ? 'Best Value' : null,
-                );
-              }).toList(),
-            ),
-            _MatrixRow(
-              label: 'Seating Comfort',
-              values: cafes.map((c) {
-                return _CellData(
-                  text: c.seatingComfort,
-                  isBest: c.seatingComfort == 'Very Comfortable',
                 );
               }).toList(),
             ),
@@ -743,10 +737,48 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                 );
               }).toList(),
             ),
+          ],
+        ),
+
+        const SizedBox(height: 14),
+
+        // ---------------------------------------------------------------------
+        // Category 3: Seating & Comfort
+        // ---------------------------------------------------------------------
+        _buildCategoryCard(
+          theme: theme,
+          title: 'Seating & Comfort',
+          icon: Icons.event_seat_rounded,
+          cafes: cafes,
+          rows: [
             _MatrixRow(
-              label: 'Seating Capacity',
+              label: 'Comfort Style',
               values: cafes.map((c) {
-                return _CellData(text: '${c.seatingCapacity} seats');
+                return _CellData(
+                  text: c.seatingComfort,
+                  isBest: c.seatingComfort.toLowerCase().contains('plush'),
+                );
+              }).toList(),
+            ),
+            _MatrixRow(
+              label: 'Available Zones',
+              values: cafes.map((c) {
+                return _CellData(
+                  text: c.availableSeatingZones.isNotEmpty
+                      ? c.availableSeatingZones.join(', ')
+                      : 'Main Lounge',
+                );
+              }).toList(),
+            ),
+            _MatrixRow(
+              label: 'Total Capacity',
+              values: cafes.map((c) {
+                final isLargest = c.seatingCapacity == maxSeatingCapacity;
+                return _CellData(
+                  text: '${c.seatingCapacity} seats',
+                  isBest: isLargest,
+                  badge: isLargest ? 'Most Spacious' : null,
+                );
               }).toList(),
             ),
           ],

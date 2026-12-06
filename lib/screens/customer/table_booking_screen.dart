@@ -24,7 +24,8 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
 
   late DateTime _selectedDate;
   String? _selectedTimeSlot;
-  String _selectedZone = BookingService.seatingZones.first;
+  late String _selectedZone;
+  late List<String> _availableZones;
   int _guestCount = 2;
   bool _savingBooking = false;
   late final Stream<Map<int, WorkingDayHours>> _workingHoursStream;
@@ -40,6 +41,10 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
     _workingHoursStream = _bookingService.streamWorkingHours(widget.cafe.id);
     _bookingsStream = _bookingService.streamBookingsForCafe(widget.cafe.id);
     _blockedStream = _bookingService.streamBlockedSlotsForCafe(widget.cafe.id);
+    _availableZones = widget.cafe.availableSeatingZones.isNotEmpty
+        ? widget.cafe.availableSeatingZones
+        : BookingService.seatingZones;
+    _selectedZone = _availableZones.first;
     final now = DateTime.now();
     _selectedDate = DateTime(now.year, now.month, now.day);
 
@@ -295,11 +300,22 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
                   color: AppTheme.deepEspresso,
                 ),
               ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  const Icon(Icons.chair_outlined, size: 14, color: AppTheme.primaryCaramel),
+                  const SizedBox(width: 5),
+                  Text(
+                    'Comfort: ${widget.cafe.seatingComfort}',
+                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                  ),
+                ],
+              ),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: BookingService.seatingZones.map((zone) {
+                children: _availableZones.map((zone) {
                   final isSelected = _selectedZone == zone;
                   return ChoiceChip(
                     label: Text(zone),
@@ -570,21 +586,22 @@ class _RescheduleSheetContentState extends State<_RescheduleSheetContent> {
             // Confirm Reschedule Button
             ElevatedButton(
               onPressed: _saving ? null : () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final navigator = Navigator.of(context);
                 setState(() => _saving = true);
                 try {
                   await BookingService().rescheduleCheckedBooking(
                     widget.booking, _selectedDate, _selectedTimeSlot,
                   );
                   if (!mounted) return;
-                  final messenger = ScaffoldMessenger.of(context);
-                  Navigator.pop(context);
+                  navigator.pop();
                   messenger.showSnackBar(const SnackBar(
                     content: Text('Reservation rescheduled'),
                     backgroundColor: AppTheme.successGreen,
                   ));
                 } catch (e) {
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  messenger.showSnackBar(SnackBar(
                     content: Text(e is StateError ? e.message.toString() : 'Unable to reschedule.'),
                     backgroundColor: AppTheme.alertRed,
                   ));

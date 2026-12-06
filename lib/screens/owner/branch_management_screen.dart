@@ -57,10 +57,14 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
   ];
   final List<String> _noiseLevels = ['Quiet', 'Moderate', 'Lively'];
   final List<String> _seatingComfortLevels = [
-    'Not rated',
-    'Basic',
-    'Comfortable',
+    'Plush Armchairs & Sofas',
+    'Ergonomic Study Benches',
+    'Cozy Leather Booths',
+    'Outdoor Lounge Seating',
     'Very Comfortable',
+    'Comfortable',
+    'Basic',
+    'Not rated',
   ];
 
   @override
@@ -129,9 +133,13 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
       (n) => n.toLowerCase() == cafe.noiseLevel.toLowerCase(),
       orElse: () => 'Quiet',
     );
+    if (cafe.seatingComfort.isNotEmpty &&
+        !_seatingComfortLevels.contains(cafe.seatingComfort)) {
+      _seatingComfortLevels.insert(0, cafe.seatingComfort);
+    }
     _selectedSeatingComfort = _seatingComfortLevels.firstWhere(
       (level) => level == cafe.seatingComfort,
-      orElse: () => 'Not rated',
+      orElse: () => 'Plush Armchairs & Sofas',
     );
     _hasPowerOutlets = cafe.hasPowerOutlets;
     _hasOutdoorSeating = cafe.hasOutdoorSeating;

@@ -200,7 +200,7 @@ class BookingService extends ChangeNotifier {
     required String seatingZone,
   }) async {
     if (customerName.trim().isEmpty || customerPhone.trim().isEmpty ||
-        guestCount <= 0 || !seatingZones.contains(seatingZone)) {
+        guestCount <= 0 || seatingZone.trim().isEmpty) {
       throw StateError('Enter valid reservation details.');
     }
     await _checkReservationSlot(cafeId, bookingDate, timeSlot);

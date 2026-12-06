@@ -4,21 +4,26 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itcs444_project/core/theme/app_theme.dart';
 import 'package:itcs444_project/data/mock_coffee_data.dart';
 import 'package:itcs444_project/main.dart';
 import 'package:itcs444_project/models/cafe_menu_item.dart';
 import 'package:itcs444_project/models/user_profile.dart';
+import 'package:itcs444_project/screens/customer/cafe_comparison_screen.dart';
 import 'package:itcs444_project/screens/customer/cafe_details_screen.dart';
 import 'package:itcs444_project/screens/customer/cafe_reviews_screen.dart';
 import 'package:itcs444_project/screens/customer/cart_screen.dart';
 import 'package:itcs444_project/screens/customer/customer_orders_screen.dart';
 import 'package:itcs444_project/screens/customer/customer_passes_screen.dart';
+import 'package:itcs444_project/screens/customer/customer_profile_screen.dart';
 import 'package:itcs444_project/screens/customer/item_details_screen.dart';
+import 'package:itcs444_project/screens/customer/table_booking_screen.dart';
 import 'package:itcs444_project/screens/owner/barista_session_workflow.dart';
 import 'package:itcs444_project/screens/owner/coffee_pass_crud_screen.dart';
 import 'package:itcs444_project/screens/owner/financial_analytics_screen.dart';
 import 'package:itcs444_project/screens/owner/owner_menu_crud_screen.dart';
 import 'package:itcs444_project/screens/owner/owner_orders_screen.dart';
+import 'package:itcs444_project/screens/owner/owner_passes_bookings_screen.dart';
 import 'package:itcs444_project/services/auth_service.dart';
 import 'package:itcs444_project/services/booking_service.dart';
 import 'package:itcs444_project/services/cafe_repository.dart';
@@ -204,6 +209,7 @@ void main() {
     // Verify comparison categories are rendered
     expect(find.text('Drink Pricing in BHD'), findsOneWidget);
     expect(find.text('Work & Study Environment'), findsOneWidget);
+    expect(find.text('Seating & Comfort'), findsOneWidget);
     expect(find.text('Convenience & Facilities'), findsOneWidget);
 
     // Verify best value badges are calculated and rendered
@@ -455,6 +461,11 @@ void main() {
     expect(find.text('10:30 AM'), findsOneWidget);
     expect(find.text('12:00 PM'), findsOneWidget);
 
+    // Select tomorrow so 04:00 PM is always in the future
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    await tester.tap(find.text('${tomorrow.day}').first);
+    await tester.pumpAndSettle();
+
     // Tap an available slot: 04:00 PM
     final slot0400 = find.text('04:00 PM');
     await tester.ensureVisible(slot0400);
@@ -533,6 +544,11 @@ void main() {
     // Reschedule bottom sheet opens
     expect(find.text('Reschedule Reservation'), findsOneWidget);
     expect(find.text('Pick New Time Slot'), findsOneWidget);
+
+    // Pick tomorrow in reschedule sheet so 08:30 PM is always in the future
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    await tester.tap(find.text('${tomorrow.day}/${tomorrow.month}'));
+    await tester.pumpAndSettle();
 
     // Pick 08:30 PM
     final slot0830 = find.text('08:30 PM');
@@ -1209,5 +1225,91 @@ void main() {
     expect(find.text('Live Panama Geisha'), findsOneWidget);
     await CafeRepository().deleteMenuItem(cafe.id, 'live_test_item');
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('Seat Comfort & Seating Types: Comparison matrix + Table Booking + Profile/Owner cards', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    // 1. Comparison Matrix shows Seating & Comfort rows
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const Scaffold(body: CafeComparisonScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Seating & Comfort'), findsOneWidget);
+    expect(find.text('Comfort Style'), findsOneWidget);
+    expect(find.text('Available Zones'), findsOneWidget);
+    expect(find.text('Total Capacity'), findsOneWidget);
+    expect(find.text('Plush Armchairs & Sofas'), findsOneWidget);
+
+    // 2. Book Outdoor Patio zone at Roast Craft Coffee Roasters
+    final cafe = MockCoffeeData.mockCafes.first;
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        theme: AppTheme.lightTheme,
+        home: TableBookingScreen(cafe: cafe),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Comfort: Plush Armchairs & Sofas'), findsOneWidget);
+    expect(find.text('Outdoor Patio'), findsOneWidget);
+
+    // Pick tomorrow's date so time slots are guaranteed in the future
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    await tester.tap(find.text('${tomorrow.day}').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('04:00 PM'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Outdoor Patio'));
+    await tester.pumpAndSettle();
+
+    final confirmBtn = find.widgetWithText(ElevatedButton, 'Confirm Reservation');
+    await tester.ensureVisible(confirmBtn);
+    await tester.tap(confirmBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Table Reserved!'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    // 3. Verify Outdoor Patio & event_seat icon render on CustomerProfileScreen
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        theme: AppTheme.lightTheme,
+        home: const Scaffold(body: CustomerProfileScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.event_seat_rounded), findsAtLeastNWidgets(1));
+    expect(find.text('Outdoor Patio'), findsAtLeastNWidgets(1));
+
+    // 4. Verify Outdoor Patio & event_seat icon render on OwnerPassesBookingsScreen
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: OwnerPassesBookingsScreen(
+            cafeId: cafe.id,
+            cafeName: cafe.name,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.event_seat_rounded), findsAtLeastNWidgets(1));
+    expect(find.text('Outdoor Patio'), findsAtLeastNWidgets(1));
   });
 }
