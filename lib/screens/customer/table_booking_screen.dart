@@ -26,6 +26,10 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
   String? _selectedTimeSlot;
   String _selectedZone = BookingService.seatingZones.first;
   int _guestCount = 2;
+  bool _savingBooking = false;
+  late final Stream<Map<int, WorkingDayHours>> _workingHoursStream;
+  late final Stream<List<TableBooking>> _bookingsStream;
+  late final Stream<List<BlockedSlot>> _blockedStream;
 
   // Calendar dates: Today + next 6 days
   late List<DateTime> _selectableDates;
@@ -33,90 +37,68 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
   @override
   void initState() {
     super.initState();
+    _workingHoursStream = _bookingService.streamWorkingHours(widget.cafe.id);
+    _bookingsStream = _bookingService.streamBookingsForCafe(widget.cafe.id);
+    _blockedStream = _bookingService.streamBlockedSlotsForCafe(widget.cafe.id);
     final now = DateTime.now();
     _selectedDate = DateTime(now.year, now.month, now.day);
 
     _selectableDates = List.generate(7, (i) {
       return _selectedDate.add(Duration(days: i));
     });
-
-    // Auto-select first available slot
-    for (final slot in BookingService.standardTimeSlots) {
-      if (_bookingService.isSlotAvailable(widget.cafe.id, _selectedDate, slot)) {
-        _selectedTimeSlot = slot;
-        break;
-      }
-    }
   }
 
   void _onDateSelected(DateTime date) {
     setState(() {
       _selectedDate = date;
-      // Re-evaluate time slot availability for the newly chosen date
-      if (_selectedTimeSlot != null &&
-          !_bookingService.isSlotAvailable(widget.cafe.id, date, _selectedTimeSlot!)) {
-        _selectedTimeSlot = null;
-        for (final slot in BookingService.standardTimeSlots) {
-          if (_bookingService.isSlotAvailable(widget.cafe.id, date, slot)) {
-            _selectedTimeSlot = slot;
-            break;
-          }
-        }
-      }
+      _selectedTimeSlot = null;
     });
   }
 
-  void _confirmBooking() {
+  Future<void> _confirmBooking() async {
+    if (_savingBooking) return;
     if (_selectedTimeSlot == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select an available time slot!'),
-          backgroundColor: AppTheme.alertRed,
-          behavior: SnackBarBehavior.floating,
-        ),
+        const SnackBar(content: Text('Please select an available time slot!')),
       );
       return;
     }
-
-    if (!_bookingService.isSlotAvailable(widget.cafe.id, _selectedDate, _selectedTimeSlot!)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('This time slot is already booked or blocked. Please choose another.'),
-          backgroundColor: AppTheme.alertRed,
-          behavior: SnackBarBehavior.floating,
-        ),
+    setState(() => _savingBooking = true);
+    try {
+      final user = AuthService().currentUser;
+      final booking = await _bookingService.createCheckedBooking(
+        cafeId: widget.cafe.id,
+        cafeName: widget.cafe.name,
+        customerName: user?.name ?? 'Salem Al-Haddad',
+        customerPhone: user?.phone ?? '39123456',
+        bookingDate: _selectedDate,
+        timeSlot: _selectedTimeSlot!,
+        guestCount: _guestCount,
+        seatingZone: _selectedZone,
       );
-      return;
+      if (!mounted) return;
+      showAnimatedSuccessDialog(
+        context,
+        title: 'Table Reserved!',
+        message: 'Your reservation at ${widget.cafe.name} has been confirmed.',
+        buttonText: 'Done',
+        details: [
+          _buildConfirmationRow('Date', booking.formattedDate),
+          _buildConfirmationRow('Time', booking.timeSlot),
+          _buildConfirmationRow('Zone', booking.seatingZone),
+          _buildConfirmationRow('Party', '${booking.guestCount} Guests'),
+        ],
+        onConfirmed: () => Navigator.pop(context),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e is StateError ? e.message.toString() : 'Unable to save reservation. Try again.'),
+        backgroundColor: AppTheme.alertRed,
+      ));
+    } finally {
+      if (mounted) setState(() => _savingBooking = false);
     }
-
-    final user = AuthService().currentUser;
-    final customerName = user?.name ?? 'Salem Al-Haddad';
-    final customerPhone = user?.phone ?? '39123456';
-
-    final booking = _bookingService.createBooking(
-      cafeId: widget.cafe.id,
-      cafeName: widget.cafe.name,
-      customerName: customerName,
-      customerPhone: customerPhone,
-      bookingDate: _selectedDate,
-      timeSlot: _selectedTimeSlot!,
-      guestCount: _guestCount,
-      seatingZone: _selectedZone,
-    );
-
-    showAnimatedSuccessDialog(
-      context,
-      title: 'Table Reserved!',
-      message: 'Your reservation at ${widget.cafe.name} has been confirmed.',
-      buttonText: 'Done',
-      details: [
-        _buildConfirmationRow('Date', booking.formattedDate),
-        _buildConfirmationRow('Time', booking.timeSlot),
-        _buildConfirmationRow('Zone', booking.seatingZone),
-        _buildConfirmationRow('Party', '$_guestCount Guests'),
-      ],
-      onConfirmed: () => Navigator.pop(context),
-    );
   }
 
   Widget _buildConfirmationRow(String label, String value) {
@@ -237,19 +219,25 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
               ),
               const SizedBox(height: 10),
               StreamBuilder<List<TableBooking>>(
-                stream: _bookingService.streamBookingsForCafe(widget.cafe.id),
-                initialData: _bookingService.getBookingsForCafe(widget.cafe.id),
+                stream: _bookingsStream,
                 builder: (context, bookingsSnap) {
                   return StreamBuilder<List<BlockedSlot>>(
-                    stream: _bookingService.streamBlockedSlotsForCafe(widget.cafe.id),
-                    initialData: _bookingService.allBlockedSlots
-                        .where((s) => s.cafeId == widget.cafe.id)
-                        .toList(),
+                    stream: _blockedStream,
                     builder: (context, blockedSnap) {
                       final liveBookings = bookingsSnap.data ?? const <TableBooking>[];
                       final liveBlocked = blockedSnap.data ?? const <BlockedSlot>[];
 
-                      return Wrap(
+                      return StreamBuilder<Map<int, WorkingDayHours>>(
+                        stream: _workingHoursStream,
+                        builder: (context, hoursSnap) {
+                          if (hoursSnap.hasError || bookingsSnap.hasError || blockedSnap.hasError) {
+                            return const Text('Unable to load availability.');
+                          }
+                          if (!hoursSnap.hasData || !bookingsSnap.hasData || !blockedSnap.hasData) {
+                            return const LinearProgressIndicator();
+                          }
+                          final hours = hoursSnap.data!;
+                          return Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: BookingService.standardTimeSlots.map((slot) {
@@ -264,8 +252,10 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
                               s.date.month == _selectedDate.month &&
                               s.date.day == _selectedDate.day &&
                               s.timeSlot == slot);
-                          final isAvailable = !isBooked && !isBlocked;
-                          final isSelected = _selectedTimeSlot == slot;
+                          final isAvailable = !isBooked && !isBlocked &&
+                              BookingService.isWithinWorkingHours(hours, _selectedDate, slot) &&
+                              BookingService.isFutureSlot(_selectedDate, slot);
+                          final isSelected = isAvailable && _selectedTimeSlot == slot;
 
                           return ChoiceChip(
                             label: Text(slot),
@@ -288,6 +278,8 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
                                 : null,
                           );
                         }).toList(),
+                          );
+                        },
                       );
                     },
                   );
@@ -377,7 +369,7 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
-                onPressed: _confirmBooking,
+                onPressed: _savingBooking ? null : _confirmBooking,
               ),
             ],
           ),
@@ -472,6 +464,7 @@ class _RescheduleSheetContent extends StatefulWidget {
 class _RescheduleSheetContentState extends State<_RescheduleSheetContent> {
   late DateTime _selectedDate;
   late String _selectedTimeSlot;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -576,20 +569,28 @@ class _RescheduleSheetContentState extends State<_RescheduleSheetContent> {
 
             // Confirm Reschedule Button
             ElevatedButton(
-              onPressed: () {
-                BookingService().rescheduleBooking(
-                  widget.booking.id,
-                  _selectedDate,
-                  _selectedTimeSlot,
-                );
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Reservation rescheduled to ${_selectedDate.day}/${_selectedDate.month} at $_selectedTimeSlot'),
+              onPressed: _saving ? null : () async {
+                setState(() => _saving = true);
+                try {
+                  await BookingService().rescheduleCheckedBooking(
+                    widget.booking, _selectedDate, _selectedTimeSlot,
+                  );
+                  if (!mounted) return;
+                  final messenger = ScaffoldMessenger.of(context);
+                  Navigator.pop(context);
+                  messenger.showSnackBar(const SnackBar(
+                    content: Text('Reservation rescheduled'),
                     backgroundColor: AppTheme.successGreen,
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                  ));
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(e is StateError ? e.message.toString() : 'Unable to reschedule.'),
+                    backgroundColor: AppTheme.alertRed,
+                  ));
+                } finally {
+                  if (mounted) setState(() => _saving = false);
+                }
               },
               child: const Text('Update Reservation'),
             ),

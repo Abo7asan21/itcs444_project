@@ -8,6 +8,7 @@ class CafeBranch {
   final String address;
   final String openingHours;
   final int seatingCapacity;
+  final String seatingComfort;
 
   // Drink prices in Bahraini Dinar (BHD)
   final double spanishLattePrice;
@@ -34,6 +35,7 @@ class CafeBranch {
     required this.address,
     required this.openingHours,
     required this.seatingCapacity,
+    this.seatingComfort = 'Not rated',
     required this.spanishLattePrice,
     required this.espressoPrice,
     required this.v60Price,
@@ -64,6 +66,7 @@ class CafeBranch {
     String? address,
     String? openingHours,
     int? seatingCapacity,
+    String? seatingComfort,
     double? spanishLattePrice,
     double? espressoPrice,
     double? v60Price,
@@ -84,6 +87,7 @@ class CafeBranch {
       address: address ?? this.address,
       openingHours: openingHours ?? this.openingHours,
       seatingCapacity: seatingCapacity ?? this.seatingCapacity,
+      seatingComfort: seatingComfort ?? this.seatingComfort,
       spanishLattePrice: spanishLattePrice ?? this.spanishLattePrice,
       espressoPrice: espressoPrice ?? this.espressoPrice,
       v60Price: v60Price ?? this.v60Price,
@@ -108,6 +112,7 @@ class CafeBranch {
       'address': address,
       'openingHours': openingHours,
       'seatingCapacity': seatingCapacity,
+      'seatingComfort': seatingComfort,
       'spanishLattePrice': spanishLattePrice,
       'espressoPrice': espressoPrice,
       'v60Price': v60Price,
@@ -132,6 +137,7 @@ class CafeBranch {
       address: map['address'] as String? ?? '',
       openingHours: map['openingHours'] as String? ?? '',
       seatingCapacity: (map['seatingCapacity'] as num?)?.toInt() ?? 0,
+      seatingComfort: map['seatingComfort'] as String? ?? 'Not rated',
       spanishLattePrice: (map['spanishLattePrice'] as num?)?.toDouble() ?? 0.0,
       espressoPrice: (map['espressoPrice'] as num?)?.toDouble() ?? 0.0,
       v60Price: (map['v60Price'] as num?)?.toDouble() ?? 0.0,

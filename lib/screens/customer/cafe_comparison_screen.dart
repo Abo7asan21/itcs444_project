@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/theme/app_theme.dart';
 import '../../data/mock_coffee_data.dart';
 import '../../models/cafe_branch.dart';
@@ -22,12 +23,16 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
   void _showAddCafePicker() {
     final allCafes = _liveCafes;
     final selectedIds = _service.selectedCafeIds;
-    final availableCafes = allCafes.where((c) => !selectedIds.contains(c.id)).toList();
+    final availableCafes = allCafes
+        .where((c) => !selectedIds.contains(c.id))
+        .toList();
 
     if (availableCafes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('All curated cafes are already in the comparison matrix!'),
+          content: Text(
+            'All curated cafes are already in the comparison matrix!',
+          ),
           backgroundColor: AppTheme.primaryCaramel,
           duration: Duration(seconds: 2),
         ),
@@ -54,7 +59,11 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                   children: [
                     const Text(
                       'Add Cafe to Compare',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.deepEspresso),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.deepEspresso,
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
@@ -69,9 +78,21 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                       backgroundImage: NetworkImage(cafe.primaryImageUrl),
                       backgroundColor: AppTheme.primaryCaramel,
                     ),
-                    title: Text(cafe.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                    subtitle: Text('${cafe.neighborhood} • ★ ${cafe.rating}', style: const TextStyle(fontSize: 12)),
-                    trailing: const Icon(Icons.add_circle_outline, color: AppTheme.primaryCaramel),
+                    title: Text(
+                      cafe.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${cafe.neighborhood} • ★ ${cafe.rating}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: const Icon(
+                      Icons.add_circle_outline,
+                      color: AppTheme.primaryCaramel,
+                    ),
                     onTap: () {
                       _service.addCafeToCompare(cafe.id);
                       Navigator.pop(ctx);
@@ -100,10 +121,15 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
         return StatefulBuilder(
           builder: (dialogCtx, setDialogState) {
             return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               title: const Row(
                 children: [
-                  Icon(Icons.bookmark_add_rounded, color: AppTheme.primaryCaramel),
+                  Icon(
+                    Icons.bookmark_add_rounded,
+                    color: AppTheme.primaryCaramel,
+                  ),
                   SizedBox(width: 8),
                   Text('Save Comparison List'),
                 ],
@@ -126,7 +152,10 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text('Quick Suggestions:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Quick Suggestions:',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -138,13 +167,22 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                           setDialogState(() {});
                         },
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: AppTheme.accentFroth,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(color: AppTheme.warmBorder),
                           ),
-                          child: Text(s, style: const TextStyle(fontSize: 11, color: AppTheme.deepEspresso)),
+                          child: Text(
+                            s,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.deepEspresso,
+                            ),
+                          ),
                         ),
                       );
                     }).toList(),
@@ -165,7 +203,9 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Saved "$title" to your comparison lists!'),
+                        content: Text(
+                          'Saved "$title" to your comparison lists!',
+                        ),
                         backgroundColor: AppTheme.successGreen,
                         behavior: SnackBarBehavior.floating,
                       ),
@@ -196,7 +236,10 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
             final saved = _service.savedLists;
             return SafeArea(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 16,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -206,7 +249,10 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.bookmarks_rounded, color: AppTheme.primaryCaramel),
+                            const Icon(
+                              Icons.bookmarks_rounded,
+                              color: AppTheme.primaryCaramel,
+                            ),
                             const SizedBox(width: 8),
                             Text(
                               'My Saved Lists (${saved.length})',
@@ -232,7 +278,10 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                           child: Text(
                             'No saved comparison lists yet.\nTap "Save Comparison" to bookmark your favorite pairs!',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
+                            style: TextStyle(
+                              color: AppTheme.textMuted,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                       )
@@ -246,29 +295,42 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Expanded(
                                       child: Text(
                                         list.title,
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                        ),
                                       ),
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.delete_outline, size: 18, color: AppTheme.alertRed),
-                                      onPressed: () => _service.deleteSavedList(list.id),
+                                      icon: const Icon(
+                                        Icons.delete_outline,
+                                        size: 18,
+                                        color: AppTheme.alertRed,
+                                      ),
+                                      onPressed: () =>
+                                          _service.deleteSavedList(list.id),
                                     ),
                                   ],
                                 ),
                                 if (list.description != null) ...[
                                   Text(
                                     list.description!,
-                                    style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppTheme.textMuted,
+                                    ),
                                   ),
                                   const SizedBox(height: 6),
                                 ],
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       '${list.cafeIds.length} Cafes Compared',
@@ -280,22 +342,34 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                                     ),
                                     ElevatedButton(
                                       style: ElevatedButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
                                         minimumSize: Size.zero,
-                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
                                       ),
                                       onPressed: () {
                                         _service.loadSavedList(list);
                                         Navigator.pop(ctx);
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
                                           SnackBar(
-                                            content: Text('Loaded comparison: "${list.title}"'),
-                                            backgroundColor: AppTheme.primaryCaramel,
+                                            content: Text(
+                                              'Loaded comparison: "${list.title}"',
+                                            ),
+                                            backgroundColor:
+                                                AppTheme.primaryCaramel,
                                             behavior: SnackBarBehavior.floating,
                                           ),
                                         );
                                       },
-                                      child: const Text('Load Comparison', style: TextStyle(fontSize: 11)),
+                                      child: const Text(
+                                        'Load Comparison',
+                                        style: TextStyle(fontSize: 11),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -327,7 +401,12 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
             final cafes = _service.resolveSelectedCafes(allCafes);
 
             return SingleChildScrollView(
-              padding: const EdgeInsets.only(left: 16, right: 16, top: 14, bottom: 80),
+              padding: const EdgeInsets.only(
+                left: 16,
+                right: 16,
+                top: 14,
+                bottom: 80,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -387,7 +466,11 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                       color: AppTheme.primaryCaramel,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.compare_arrows_rounded, color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.compare_arrows_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   const Text(
@@ -404,12 +487,18 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                 children: [
                   IconButton(
                     tooltip: 'Save This Comparison',
-                    icon: const Icon(Icons.bookmark_add_outlined, color: Colors.white),
+                    icon: const Icon(
+                      Icons.bookmark_add_outlined,
+                      color: Colors.white,
+                    ),
                     onPressed: _showSaveComparisonDialog,
                   ),
                   IconButton(
                     tooltip: 'My Saved Lists',
-                    icon: const Icon(Icons.bookmarks_outlined, color: AppTheme.primaryCaramel),
+                    icon: const Icon(
+                      Icons.bookmarks_outlined,
+                      color: AppTheme.primaryCaramel,
+                    ),
                     onPressed: _showSavedListsSheet,
                   ),
                 ],
@@ -443,21 +532,34 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          const Text('Presets: ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textMuted)),
+          const Text(
+            'Presets: ',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.textMuted,
+            ),
+          ),
           const SizedBox(width: 6),
           ActionChip(
             label: const Text('Seef vs. Adliya'),
-            onPressed: () => _service.setComparisonPair(['cafe_seef_01', 'cafe_adliya_02']),
+            onPressed: () =>
+                _service.setComparisonPair(['cafe_seef_01', 'cafe_adliya_02']),
           ),
           const SizedBox(width: 6),
           ActionChip(
             label: const Text('Study Spots'),
-            onPressed: () => _service.setComparisonPair(['cafe_seef_01', 'cafe_saar_03']),
+            onPressed: () =>
+                _service.setComparisonPair(['cafe_seef_01', 'cafe_saar_03']),
           ),
           const SizedBox(width: 6),
           ActionChip(
             label: const Text('All 3 Roasters'),
-            onPressed: () => _service.setComparisonPair(['cafe_seef_01', 'cafe_adliya_02', 'cafe_saar_03']),
+            onPressed: () => _service.setComparisonPair([
+              'cafe_seef_01',
+              'cafe_adliya_02',
+              'cafe_saar_03',
+            ]),
           ),
           const SizedBox(width: 6),
           OutlinedButton.icon(
@@ -474,7 +576,10 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
     );
   }
 
-  Widget _buildActiveCafeSelectorChips(BuildContext context, List<CafeBranch> cafes) {
+  Widget _buildActiveCafeSelectorChips(
+    BuildContext context,
+    List<CafeBranch> cafes,
+  ) {
     return Row(
       children: [
         Expanded(
@@ -490,15 +595,32 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                   ),
                   label: Text(
                     cafe.name.split(' ').first,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                  deleteIcon: cafes.length > 2 ? const Icon(Icons.close, size: 14) : null,
-                  onDeleted: cafes.length > 2 ? () => _service.removeCafeFromCompare(cafe.id) : null,
+                  deleteIcon: cafes.length > 2
+                      ? const Icon(Icons.close, size: 14)
+                      : null,
+                  onDeleted: cafes.length > 2
+                      ? () => _service.removeCafeFromCompare(cafe.id)
+                      : null,
                 ),
               if (cafes.length < 3)
                 ActionChip(
-                  avatar: const Icon(Icons.add, size: 16, color: AppTheme.primaryCaramel),
-                  label: const Text('Add Cafe', style: TextStyle(fontSize: 12, color: AppTheme.primaryCaramel)),
+                  avatar: const Icon(
+                    Icons.add,
+                    size: 16,
+                    color: AppTheme.primaryCaramel,
+                  ),
+                  label: const Text(
+                    'Add Cafe',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.primaryCaramel,
+                    ),
+                  ),
                   onPressed: _showAddCafePicker,
                 ),
             ],
@@ -512,9 +634,15 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
     final theme = Theme.of(context);
 
     // Calculate minimum prices across compared cafes for highlighting best value
-    final minSpanishPrice = cafes.map((c) => c.spanishLattePrice).reduce((a, b) => a < b ? a : b);
-    final minV60Price = cafes.map((c) => c.v60Price).reduce((a, b) => a < b ? a : b);
-    final minEspressoPrice = cafes.map((c) => c.espressoPrice).reduce((a, b) => a < b ? a : b);
+    final minSpanishPrice = cafes
+        .map((c) => c.spanishLattePrice)
+        .reduce((a, b) => a < b ? a : b);
+    final minV60Price = cafes
+        .map((c) => c.v60Price)
+        .reduce((a, b) => a < b ? a : b);
+    final minEspressoPrice = cafes
+        .map((c) => c.espressoPrice)
+        .reduce((a, b) => a < b ? a : b);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -531,11 +659,21 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
             _MatrixRow(
               label: 'Spanish Latte',
               values: cafes.map((c) {
-                final isLowest = (c.spanishLattePrice - minSpanishPrice).abs() < 0.001;
+                final isLowest =
+                    (c.spanishLattePrice - minSpanishPrice).abs() < 0.001;
                 return _CellData(
                   text: c.formattedSpanishLatte,
                   isBest: isLowest,
                   badge: isLowest ? 'Best Value' : null,
+                );
+              }).toList(),
+            ),
+            _MatrixRow(
+              label: 'Seating Comfort',
+              values: cafes.map((c) {
+                return _CellData(
+                  text: c.seatingComfort,
+                  isBest: c.seatingComfort == 'Very Comfortable',
                 );
               }).toList(),
             ),
@@ -553,7 +691,8 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
             _MatrixRow(
               label: 'Espresso',
               values: cafes.map((c) {
-                final isLowest = (c.espressoPrice - minEspressoPrice).abs() < 0.001;
+                final isLowest =
+                    (c.espressoPrice - minEspressoPrice).abs() < 0.001;
                 return _CellData(
                   text: c.formattedEspresso,
                   isBest: isLowest,
@@ -607,9 +746,7 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
             _MatrixRow(
               label: 'Seating Capacity',
               values: cafes.map((c) {
-                return _CellData(
-                  text: '${c.seatingCapacity} seats',
-                );
+                return _CellData(text: '${c.seatingCapacity} seats');
               }).toList(),
             ),
           ],
@@ -628,11 +765,15 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
           rows: [
             _MatrixRow(
               label: 'Neighborhood',
-              values: cafes.map((c) => _CellData(text: c.neighborhood)).toList(),
+              values: cafes
+                  .map((c) => _CellData(text: c.neighborhood))
+                  .toList(),
             ),
             _MatrixRow(
               label: 'Operating Hours',
-              values: cafes.map((c) => _CellData(text: c.openingHours)).toList(),
+              values: cafes
+                  .map((c) => _CellData(text: c.openingHours))
+                  .toList(),
             ),
             _MatrixRow(
               label: 'Parking',
@@ -676,7 +817,10 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
           ),
           child: Row(
             children: [
-              const Icon(Icons.bookmark_added_rounded, color: AppTheme.primaryCaramel),
+              const Icon(
+                Icons.bookmark_added_rounded,
+                color: AppTheme.primaryCaramel,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -684,7 +828,11 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                   children: [
                     const Text(
                       'Love this comparison set?',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppTheme.deepEspresso),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: AppTheme.deepEspresso,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     const Text(
@@ -697,7 +845,10 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
               ElevatedButton(
                 onPressed: _showSaveComparisonDialog,
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   minimumSize: Size.zero,
                 ),
                 child: const Text('Save', style: TextStyle(fontSize: 12)),
@@ -781,9 +932,7 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                       ),
                     ),
                     for (int i = 0; i < row.values.length; i++) ...[
-                      Expanded(
-                        child: _buildCellWidget(row.values[i]),
-                      ),
+                      Expanded(child: _buildCellWidget(row.values[i])),
                     ],
                   ],
                 ),
@@ -816,7 +965,10 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
             decoration: BoxDecoration(
               color: AppTheme.successGreen.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: AppTheme.successGreen.withValues(alpha: 0.4), width: 0.8),
+              border: Border.all(
+                color: AppTheme.successGreen.withValues(alpha: 0.4),
+                width: 0.8,
+              ),
             ),
             child: Text(
               cell.badge!,

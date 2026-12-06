@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+
 import '../data/mock_coffee_data.dart';
 import '../models/cafe_branch.dart';
 import 'auth_service.dart';
@@ -52,11 +54,14 @@ class SavedComparisonList {
     return SavedComparisonList(
       id: map['id'] as String? ?? '',
       title: map['title'] as String? ?? '',
-      cafeIds: (map['cafeIds'] as List<dynamic>?)
+      cafeIds:
+          (map['cafeIds'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const <String>[],
-      createdAt: DateTime.tryParse(map['createdAt'] as String? ?? '') ?? DateTime.now(),
+      createdAt:
+          DateTime.tryParse(map['createdAt'] as String? ?? '') ??
+          DateTime.now(),
       description: map['description'] as String?,
     );
   }
@@ -70,6 +75,7 @@ class FilterCriteria {
   final bool mustHavePowerOutlets;
   final bool ultraFastWifiOnly;
   final bool quietOnly;
+  final String category;
 
   const FilterCriteria({
     this.searchQuery = '',
@@ -78,6 +84,7 @@ class FilterCriteria {
     this.mustHavePowerOutlets = false,
     this.ultraFastWifiOnly = false,
     this.quietOnly = false,
+    this.category = '',
   });
 
   FilterCriteria copyWith({
@@ -87,6 +94,7 @@ class FilterCriteria {
     bool? mustHavePowerOutlets,
     bool? ultraFastWifiOnly,
     bool? quietOnly,
+    String? category,
   }) {
     return FilterCriteria(
       searchQuery: searchQuery ?? this.searchQuery,
@@ -95,17 +103,21 @@ class FilterCriteria {
       mustHavePowerOutlets: mustHavePowerOutlets ?? this.mustHavePowerOutlets,
       ultraFastWifiOnly: ultraFastWifiOnly ?? this.ultraFastWifiOnly,
       quietOnly: quietOnly ?? this.quietOnly,
+      category: category ?? this.category,
     );
   }
 
   /// Number of non-default filter rules currently applied
   int get activeRuleCount {
     int count = 0;
+
     if (neighborhood != 'All') count++;
     if (maxPrice < 3.99) count++;
     if (mustHavePowerOutlets) count++;
     if (ultraFastWifiOnly) count++;
     if (quietOnly) count++;
+    if (category.isNotEmpty) count++;
+
     return count;
   }
 
@@ -154,7 +166,8 @@ class ComparisonService extends ChangeNotifier {
         title: 'Exam Study Spots (Quiet & Outlets)',
         cafeIds: const ['cafe_seef_01', 'cafe_saar_03'],
         createdAt: DateTime.now().subtract(const Duration(days: 2)),
-        description: 'Focus spots with ultra Wi-Fi and power outlets near desks.',
+        description:
+            'Focus spots with ultra Wi-Fi and power outlets near desks.',
       ),
       SavedComparisonList(
         id: 'saved_list_02',
@@ -179,7 +192,8 @@ class ComparisonService extends ChangeNotifier {
   }
 
   /// Resolved CafeBranch models for currently selected IDs
-  List<CafeBranch> get selectedCafes => resolveSelectedCafes(MockCoffeeData.mockCafes);
+  List<CafeBranch> get selectedCafes =>
+      resolveSelectedCafes(MockCoffeeData.mockCafes);
 
   bool isCafeSelected(String cafeId) => _selectedCafeIds.contains(cafeId);
 
@@ -218,7 +232,10 @@ class ComparisonService extends ChangeNotifier {
   }
 
   /// Saves current active comparison as a named list & syncs to Firestore `users/{uid}`
-  SavedComparisonList saveCurrentComparison(String title, [String? description]) {
+  SavedComparisonList saveCurrentComparison(
+    String title, [
+    String? description,
+  ]) {
     final newList = SavedComparisonList(
       id: 'saved_${DateTime.now().millisecondsSinceEpoch}',
       title: title.trim(),
@@ -250,12 +267,9 @@ class ComparisonService extends ChangeNotifier {
     if (uid == null || uid.isEmpty) return;
 
     unawaited(
-      FirebaseFirestore.instance.collection('users').doc(uid).set(
-        {
-          'savedComparisonLists': _savedLists.map((l) => l.toMap()).toList(),
-        },
-        SetOptions(merge: true),
-      ),
+      FirebaseFirestore.instance.collection('users').doc(uid).set({
+        'savedComparisonLists': _savedLists.map((l) => l.toMap()).toList(),
+      }, SetOptions(merge: true)),
     );
   }
 
@@ -284,9 +298,13 @@ class ComparisonService extends ChangeNotifier {
       if (_filterCriteria.searchQuery.trim().isNotEmpty) {
         final query = _filterCriteria.searchQuery.trim().toLowerCase();
         final matchName = cafe.name.toLowerCase().contains(query);
-        final matchNeighborhood = cafe.neighborhood.toLowerCase().contains(query);
+        final matchNeighborhood = cafe.neighborhood.toLowerCase().contains(
+          query,
+        );
         final matchAddress = cafe.address.toLowerCase().contains(query);
-        final matchTag = cafe.categoryTags.any((t) => t.toLowerCase().contains(query));
+        final matchTag = cafe.categoryTags.any(
+          (t) => t.toLowerCase().contains(query),
+        );
         if (!matchName && !matchNeighborhood && !matchAddress && !matchTag) {
           return false;
         }
@@ -294,7 +312,8 @@ class ComparisonService extends ChangeNotifier {
 
       // 2. Neighborhood
       if (_filterCriteria.neighborhood != 'All') {
-        if (cafe.neighborhood.toLowerCase() != _filterCriteria.neighborhood.toLowerCase()) {
+        if (cafe.neighborhood.toLowerCase() !=
+            _filterCriteria.neighborhood.toLowerCase()) {
           return false;
         }
       }
@@ -323,7 +342,13 @@ class ComparisonService extends ChangeNotifier {
           cafe.noiseLevel.toLowerCase() != 'quiet') {
         return false;
       }
-
+      
+      // 7. Quick Category Filter
+      if (_filterCriteria.category.isNotEmpty) {
+        if (!cafe.categoryTags.contains(_filterCriteria.category)) {
+          return false;
+        }
+      }
       return true;
     }).toList();
   }

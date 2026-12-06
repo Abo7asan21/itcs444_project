@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import '../../core/theme/app_theme.dart';
 import '../../data/mock_coffee_data.dart';
 import '../../models/cafe_branch.dart';
@@ -15,11 +17,7 @@ class BranchManagementScreen extends StatefulWidget {
   final String? cafeId;
   final String? cafeName;
 
-  const BranchManagementScreen({
-    super.key,
-    this.cafeId,
-    this.cafeName,
-  });
+  const BranchManagementScreen({super.key, this.cafeId, this.cafeName});
 
   @override
   State<BranchManagementScreen> createState() => _BranchManagementScreenState();
@@ -46,6 +44,7 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
   late String _selectedNeighborhood;
   late String _selectedWifiTier;
   late String _selectedNoiseLevel;
+  late String _selectedSeatingComfort;
   late bool _hasPowerOutlets;
   late bool _hasOutdoorSeating;
   late bool _hasParking;
@@ -57,25 +56,30 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
     'Moderate (30 Mbps)',
   ];
   final List<String> _noiseLevels = ['Quiet', 'Moderate', 'Lively'];
+  final List<String> _seatingComfortLevels = [
+    'Not rated',
+    'Basic',
+    'Comfortable',
+    'Very Comfortable',
+  ];
 
   @override
   void initState() {
     super.initState();
     final user = AuthService().currentUser;
-    final resolvedCafeId = (widget.cafeId?.isNotEmpty == true
-            ? widget.cafeId!
-            : null) ??
+    final resolvedCafeId =
+        (widget.cafeId?.isNotEmpty == true ? widget.cafeId! : null) ??
         (user?.managedCafeId?.isNotEmpty == true
             ? user!.managedCafeId!
             : 'cafe_seef_01');
-    final resolvedCafeName = (widget.cafeName?.isNotEmpty == true
-            ? widget.cafeName!
-            : null) ??
+    final resolvedCafeName =
+        (widget.cafeName?.isNotEmpty == true ? widget.cafeName! : null) ??
         (user?.managedCafeName?.isNotEmpty == true
             ? user!.managedCafeName!
             : 'My Roastery Branch');
 
-    _currentCafe = MockCoffeeData.getCafeById(resolvedCafeId) ??
+    _currentCafe =
+        MockCoffeeData.getCafeById(resolvedCafeId) ??
         MockCoffeeData.mockCafes.first.copyWith(
           id: resolvedCafeId,
           name: resolvedCafeName,
@@ -92,7 +96,9 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
 
     _applyCafeToControllers(_currentCafe);
 
-    _cafeSub = CafeRepository().getCafeStream(resolvedCafeId).listen((liveCafe) {
+    _cafeSub = CafeRepository().getCafeStream(resolvedCafeId).listen((
+      liveCafe,
+    ) {
       if (!mounted || liveCafe == null) return;
       setState(() {
         _currentCafe = liveCafe;
@@ -123,7 +129,10 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
       (n) => n.toLowerCase() == cafe.noiseLevel.toLowerCase(),
       orElse: () => 'Quiet',
     );
-
+    _selectedSeatingComfort = _seatingComfortLevels.firstWhere(
+      (level) => level == cafe.seatingComfort,
+      orElse: () => 'Not rated',
+    );
     _hasPowerOutlets = cafe.hasPowerOutlets;
     _hasOutdoorSeating = cafe.hasOutdoorSeating;
     _hasParking = cafe.hasParking;
@@ -147,10 +156,18 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
       return;
     }
 
-    final seating = int.tryParse(_seatingController.text.trim()) ?? _currentCafe.seatingCapacity;
-    final spanish = double.tryParse(_spanishPriceController.text.trim()) ?? _currentCafe.spanishLattePrice;
-    final v60 = double.tryParse(_v60PriceController.text.trim()) ?? _currentCafe.v60Price;
-    final espresso = double.tryParse(_espressoPriceController.text.trim()) ?? _currentCafe.espressoPrice;
+    final seating =
+        int.tryParse(_seatingController.text.trim()) ??
+        _currentCafe.seatingCapacity;
+    final spanish =
+        double.tryParse(_spanishPriceController.text.trim()) ??
+        _currentCafe.spanishLattePrice;
+    final v60 =
+        double.tryParse(_v60PriceController.text.trim()) ??
+        _currentCafe.v60Price;
+    final espresso =
+        double.tryParse(_espressoPriceController.text.trim()) ??
+        _currentCafe.espressoPrice;
 
     final updatedCafe = _currentCafe.copyWith(
       name: _nameController.text.trim(),
@@ -161,6 +178,7 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
       wifiSpeedTier: _selectedWifiTier,
       hasPowerOutlets: _hasPowerOutlets,
       noiseLevel: _selectedNoiseLevel,
+      seatingComfort: _selectedSeatingComfort,
       hasOutdoorSeating: _hasOutdoorSeating,
       hasParking: _hasParking,
       spanishLattePrice: spanish,
@@ -239,7 +257,9 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppTheme.primaryCaramel.withValues(alpha: 0.15),
+                          color: AppTheme.primaryCaramel.withValues(
+                            alpha: 0.15,
+                          ),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(
@@ -308,10 +328,14 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                       controller: _nameController,
                       decoration: const InputDecoration(
                         labelText: 'Cafe Branch Name',
-                        prefixIcon: Icon(Icons.storefront_outlined, color: AppTheme.primaryCaramel),
+                        prefixIcon: Icon(
+                          Icons.storefront_outlined,
+                          color: AppTheme.primaryCaramel,
+                        ),
                       ),
-                      validator: (val) =>
-                          (val == null || val.trim().isEmpty) ? 'Branch name cannot be empty' : null,
+                      validator: (val) => (val == null || val.trim().isEmpty)
+                          ? 'Branch name cannot be empty'
+                          : null,
                     ),
                     const SizedBox(height: 14),
 
@@ -320,13 +344,17 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                       initialValue: _selectedNeighborhood,
                       decoration: const InputDecoration(
                         labelText: 'Neighborhood',
-                        prefixIcon: Icon(Icons.location_on_outlined, color: AppTheme.primaryCaramel),
+                        prefixIcon: Icon(
+                          Icons.location_on_outlined,
+                          color: AppTheme.primaryCaramel,
+                        ),
                       ),
                       items: _neighborhoods.map((n) {
                         return DropdownMenuItem(value: n, child: Text(n));
                       }).toList(),
                       onChanged: (val) {
-                        if (val != null) setState(() => _selectedNeighborhood = val);
+                        if (val != null)
+                          setState(() => _selectedNeighborhood = val);
                       },
                     ),
                     const SizedBox(height: 14),
@@ -336,10 +364,14 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                       controller: _addressController,
                       decoration: const InputDecoration(
                         labelText: 'Full Address',
-                        prefixIcon: Icon(Icons.map_outlined, color: AppTheme.primaryCaramel),
+                        prefixIcon: Icon(
+                          Icons.map_outlined,
+                          color: AppTheme.primaryCaramel,
+                        ),
                       ),
-                      validator: (val) =>
-                          (val == null || val.trim().isEmpty) ? 'Address is required' : null,
+                      validator: (val) => (val == null || val.trim().isEmpty)
+                          ? 'Address is required'
+                          : null,
                     ),
                     const SizedBox(height: 14),
 
@@ -352,10 +384,15 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                             controller: _hoursController,
                             decoration: const InputDecoration(
                               labelText: 'Opening Hours',
-                              prefixIcon: Icon(Icons.access_time, color: AppTheme.primaryCaramel),
+                              prefixIcon: Icon(
+                                Icons.access_time,
+                                color: AppTheme.primaryCaramel,
+                              ),
                             ),
                             validator: (val) =>
-                                (val == null || val.trim().isEmpty) ? 'Hours required' : null,
+                                (val == null || val.trim().isEmpty)
+                                ? 'Hours required'
+                                : null,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -366,11 +403,16 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(
                               labelText: 'Capacity',
-                              prefixIcon: Icon(Icons.event_seat_outlined, color: AppTheme.primaryCaramel),
+                              prefixIcon: Icon(
+                                Icons.event_seat_outlined,
+                                color: AppTheme.primaryCaramel,
+                              ),
                             ),
                             validator: (val) {
-                              if (val == null || val.trim().isEmpty) return 'Required';
-                              if (int.tryParse(val.trim()) == null) return 'Invalid';
+                              if (val == null || val.trim().isEmpty)
+                                return 'Required';
+                              if (int.tryParse(val.trim()) == null)
+                                return 'Invalid';
                               return null;
                             },
                           ),
@@ -410,13 +452,17 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                       initialValue: _selectedWifiTier,
                       decoration: const InputDecoration(
                         labelText: 'Wi-Fi Speed Tier',
-                        prefixIcon: Icon(Icons.wifi, color: AppTheme.primaryCaramel),
+                        prefixIcon: Icon(
+                          Icons.wifi,
+                          color: AppTheme.primaryCaramel,
+                        ),
                       ),
                       items: _wifiTiers.map((tier) {
                         return DropdownMenuItem(value: tier, child: Text(tier));
                       }).toList(),
                       onChanged: (val) {
-                        if (val != null) setState(() => _selectedWifiTier = val);
+                        if (val != null)
+                          setState(() => _selectedWifiTier = val);
                       },
                     ),
                     const SizedBox(height: 14),
@@ -426,42 +472,92 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                       initialValue: _selectedNoiseLevel,
                       decoration: const InputDecoration(
                         labelText: 'Noise Level',
-                        prefixIcon: Icon(Icons.volume_down_outlined, color: AppTheme.primaryCaramel),
+                        prefixIcon: Icon(
+                          Icons.volume_down_outlined,
+                          color: AppTheme.primaryCaramel,
+                        ),
                       ),
                       items: _noiseLevels.map((lvl) {
                         return DropdownMenuItem(value: lvl, child: Text(lvl));
                       }).toList(),
                       onChanged: (val) {
-                        if (val != null) setState(() => _selectedNoiseLevel = val);
+                        if (val != null)
+                          setState(() => _selectedNoiseLevel = val);
                       },
                     ),
                     const SizedBox(height: 10),
 
+                    // Seating Comfort
+                    DropdownButtonFormField<String>(
+                      key: ValueKey(_selectedSeatingComfort),
+                      initialValue: _selectedSeatingComfort,
+                      decoration: const InputDecoration(
+                        labelText: 'Seating Comfort',
+                        prefixIcon: Icon(
+                          Icons.chair_outlined,
+                          color: AppTheme.primaryCaramel,
+                        ),
+                      ),
+                      items: _seatingComfortLevels.map((level) {
+                        return DropdownMenuItem<String>(
+                          value: level,
+                          child: Text(level),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() => _selectedSeatingComfort = val);
+                        }
+                      },
+                    ),
+
+                    const SizedBox(height: 14),
+
                     // Power Outlets Toggle
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Power Outlets at Tables', style: TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Accessible at study benches and booths', style: TextStyle(fontSize: 12)),
+                      title: const Text(
+                        'Power Outlets at Tables',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: const Text(
+                        'Accessible at study benches and booths',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       value: _hasPowerOutlets,
                       activeThumbColor: AppTheme.primaryCaramel,
-                      onChanged: (val) => setState(() => _hasPowerOutlets = val),
+                      onChanged: (val) =>
+                          setState(() => _hasPowerOutlets = val),
                     ),
 
                     // Outdoor Seating Toggle
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Outdoor Patio Seating', style: TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Open-air tables available', style: TextStyle(fontSize: 12)),
+                      title: const Text(
+                        'Outdoor Patio Seating',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: const Text(
+                        'Open-air tables available',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       value: _hasOutdoorSeating,
                       activeThumbColor: AppTheme.primaryCaramel,
-                      onChanged: (val) => setState(() => _hasOutdoorSeating = val),
+                      onChanged: (val) =>
+                          setState(() => _hasOutdoorSeating = val),
                     ),
 
                     // Dedicated Parking Toggle
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Dedicated Customer Parking', style: TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Direct storefront parking lot or valet', style: TextStyle(fontSize: 12)),
+                      title: const Text(
+                        'Dedicated Customer Parking',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: const Text(
+                        'Direct storefront parking lot or valet',
+                        style: TextStyle(fontSize: 12),
+                      ),
                       value: _hasParking,
                       activeThumbColor: AppTheme.primaryCaramel,
                       onChanged: (val) => setState(() => _hasParking = val),
@@ -499,7 +595,9 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                         Expanded(
                           child: TextFormField(
                             controller: _spanishPriceController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
                             decoration: const InputDecoration(
                               labelText: 'Spanish Latte',
                               hintText: '2.300',
@@ -511,7 +609,9 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                         Expanded(
                           child: TextFormField(
                             controller: _v60PriceController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
                             decoration: const InputDecoration(
                               labelText: 'Specialty V60',
                               hintText: '2.600',
@@ -523,7 +623,9 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                         Expanded(
                           child: TextFormField(
                             controller: _espressoPriceController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
                             decoration: const InputDecoration(
                               labelText: 'Espresso',
                               hintText: '1.400',
@@ -658,26 +760,25 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
               icon: const Icon(Icons.add_a_photo_outlined, size: 16),
               label: const Text('Add Photo', style: TextStyle(fontSize: 12)),
               onPressed: () {
-                showImagePickerSheet(
-                  context,
-                  (pickedPath) {
-                    if (pickedPath.isNotEmpty) {
-                      final updatedImages = List<String>.from(_currentCafe.imageUrls)
-                        ..insert(0, pickedPath);
-                      final updatedCafe = _currentCafe.copyWith(imageUrls: updatedImages);
-                      CafeRepository().updateCafe(updatedCafe);
-                      setState(() => _currentCafe = updatedCafe);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Added new photo to branch gallery!'),
-                          backgroundColor: AppTheme.successGreen,
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    }
-                  },
-                  showRemoveOption: false,
-                );
+                showImagePickerSheet(context, (pickedPath) {
+                  if (pickedPath.isNotEmpty) {
+                    final updatedImages = List<String>.from(
+                      _currentCafe.imageUrls,
+                    )..insert(0, pickedPath);
+                    final updatedCafe = _currentCafe.copyWith(
+                      imageUrls: updatedImages,
+                    );
+                    CafeRepository().updateCafe(updatedCafe);
+                    setState(() => _currentCafe = updatedCafe);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Added new photo to branch gallery!'),
+                        backgroundColor: AppTheme.successGreen,
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                }, showRemoveOption: false);
               },
             ),
           ],
@@ -704,7 +805,10 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                           errorBuilder: (ctx, err, stack) => Container(
                             color: AppTheme.accentFroth,
                             child: const Center(
-                              child: Icon(Icons.coffee, color: AppTheme.primaryCaramel),
+                              child: Icon(
+                                Icons.coffee,
+                                color: AppTheme.primaryCaramel,
+                              ),
                             ),
                           ),
                         )
@@ -714,7 +818,10 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                           errorBuilder: (ctx, err, stack) => Container(
                             color: AppTheme.accentFroth,
                             child: const Center(
-                              child: Icon(Icons.coffee, color: AppTheme.primaryCaramel),
+                              child: Icon(
+                                Icons.coffee,
+                                color: AppTheme.primaryCaramel,
+                              ),
                             ),
                           ),
                         ),

@@ -5,6 +5,38 @@ import 'package:flutter/foundation.dart';
 import '../models/booking_and_pass_models.dart';
 import 'pass_lifecycle_service.dart';
 
+/// Recurring branch working hours for one weekday (minutes after midnight).
+class WorkingDayHours {
+  final bool isOpen;
+  final int startMinute;
+  final int endMinute;
+
+  const WorkingDayHours({
+    this.isOpen = true,
+    this.startMinute = 9 * 60,
+    this.endMinute = 23 * 60,
+  });
+
+  WorkingDayHours copyWith({bool? isOpen, int? startMinute, int? endMinute}) =>
+      WorkingDayHours(
+        isOpen: isOpen ?? this.isOpen,
+        startMinute: startMinute ?? this.startMinute,
+        endMinute: endMinute ?? this.endMinute,
+      );
+
+  Map<String, dynamic> toMap() => {
+    'isOpen': isOpen,
+    'startMinute': startMinute,
+    'endMinute': endMinute,
+  };
+
+  factory WorkingDayHours.fromMap(Map<dynamic, dynamic> map) => WorkingDayHours(
+    isOpen: map['isOpen'] == true,
+    startMinute: (map['startMinute'] as num?)?.toInt() ?? 9 * 60,
+    endMinute: (map['endMinute'] as num?)?.toInt() ?? 23 * 60,
+  );
+}
+
 /// Central reactive service managing cafe table bookings, scheduling,
 /// barista slot blocking, and coffee pass offerings via Cloud Firestore streams
 /// (with an in-memory fallback for isolated widget/unit tests).
@@ -50,6 +82,161 @@ class BookingService extends ChangeNotifier {
     'Outdoor Patio (Scenic)',
     'Main Espresso Lounge',
   ];
+
+  // Recurring working hours, stored in cafes/{cafeId}.workingHours.
+  final Map<String, Map<int, WorkingDayHours>> _localWorkingHours = {};
+
+  static Map<int, WorkingDayHours> defaultWorkingHours() => {
+    for (int day = 1; day <= 7; day++) day: const WorkingDayHours(),
+  };
+
+  Map<int, WorkingDayHours> _readWorkingHours(dynamic raw) {
+    final hours = defaultWorkingHours();
+    if (raw is Map) {
+      for (int day = 1; day <= 7; day++) {
+        final value = raw['$day'];
+        if (value is Map) hours[day] = WorkingDayHours.fromMap(value);
+      }
+    }
+    return hours;
+  }
+
+  Stream<Map<int, WorkingDayHours>> streamWorkingHours(String cafeId) {
+    if (!_useFirebase) {
+      return Stream.value(_localWorkingHours[cafeId] ?? defaultWorkingHours());
+    }
+    return FirebaseFirestore.instance.collection('cafes').doc(cafeId)
+        .snapshots().map((doc) => _readWorkingHours(doc.data()?['workingHours']));
+  }
+
+  Future<Map<int, WorkingDayHours>> getWorkingHours(String cafeId) async {
+    if (!_useFirebase) {
+      return _localWorkingHours[cafeId] ?? defaultWorkingHours();
+    }
+    final doc = await FirebaseFirestore.instance.collection('cafes').doc(cafeId).get();
+    return _readWorkingHours(doc.data()?['workingHours']);
+  }
+
+  Future<void> saveWorkingHours(String cafeId, Map<int, WorkingDayHours> hours) async {
+    for (int day = 1; day <= 7; day++) {
+      final h = hours[day];
+      if (h == null || h.startMinute < 0 || h.endMinute > 1439 ||
+          (h.isOpen && h.startMinute >= h.endMinute)) {
+        throw StateError('Choose valid opening and closing hours for every day.');
+      }
+    }
+    if (_useFirebase) {
+      await FirebaseFirestore.instance.collection('cafes').doc(cafeId).update({
+        'workingHours': {for (final entry in hours.entries) '${entry.key}': entry.value.toMap()},
+      });
+    }
+    _localWorkingHours[cafeId] = Map.of(hours);
+    notifyListeners();
+  }
+
+  static bool sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  static int slotMinutes(String slot) {
+    final match = RegExp(r'^(\d{1,2}):(\d{2}) (AM|PM)$').firstMatch(slot);
+    if (match == null) return -1;
+    final hour = int.parse(match.group(1)!);
+    final minute = int.parse(match.group(2)!);
+    return (hour % 12 + (match.group(3) == 'PM' ? 12 : 0)) * 60 + minute;
+  }
+
+  static bool isWithinWorkingHours(Map<int, WorkingDayHours> hours, DateTime date, String slot) {
+    final h = hours[date.weekday] ?? const WorkingDayHours();
+    final minutes = slotMinutes(slot);
+    return h.isOpen && minutes >= h.startMinute && minutes < h.endMinute;
+  }
+
+  static bool isFutureSlot(DateTime date, String slot) {
+    final minutes = slotMinutes(slot);
+    if (minutes < 0) return false;
+    return DateTime(date.year, date.month, date.day, minutes ~/ 60, minutes % 60)
+        .isAfter(DateTime.now());
+  }
+
+  static bool canReserveSlot({
+    required DateTime date,
+    required String slot,
+    required Map<int, WorkingDayHours> hours,
+    required List<TableBooking> bookings,
+    required List<BlockedSlot> blocked,
+    String? ignoreBookingId,
+  }) => standardTimeSlots.contains(slot) && isFutureSlot(date, slot) &&
+      isWithinWorkingHours(hours, date, slot) &&
+      !bookings.any((b) => b.id != ignoreBookingId && b.isActive &&
+          sameDay(b.bookingDate, date) && b.timeSlot == slot) &&
+      !blocked.any((b) => sameDay(b.date, date) && b.timeSlot == slot);
+
+  // Check the current database before either role creates or moves a reservation.
+  Future<void> _checkReservationSlot(String cafeId, DateTime date, String slot,
+      {String? ignoreBookingId}) async {
+    final hours = await getWorkingHours(cafeId);
+    List<TableBooking> bookings = getBookingsForCafe(cafeId);
+    List<BlockedSlot> blocked = _blockedSlots.where((b) => b.cafeId == cafeId).toList();
+    if (_useFirebase) {
+      final b = await _bookingsCol.where('cafeId', isEqualTo: cafeId).get();
+      final s = await _blockedCol.where('cafeId', isEqualTo: cafeId).get();
+      bookings = b.docs.map((d) => TableBooking.fromMap(d.data(), docId: d.id)).toList();
+      blocked = s.docs.map((d) => BlockedSlot.fromMap(d.data(), docId: d.id)).toList();
+    }
+    if (!canReserveSlot(date: date, slot: slot, hours: hours, bookings: bookings,
+        blocked: blocked, ignoreBookingId: ignoreBookingId)) {
+      throw StateError('This slot is unavailable or outside working hours. Choose another.');
+    }
+  }
+
+  Future<TableBooking> createCheckedBooking({
+    required String cafeId,
+    required String cafeName,
+    required String customerName,
+    required String customerPhone,
+    required DateTime bookingDate,
+    required String timeSlot,
+    required int guestCount,
+    required String seatingZone,
+  }) async {
+    if (customerName.trim().isEmpty || customerPhone.trim().isEmpty ||
+        guestCount <= 0 || !seatingZones.contains(seatingZone)) {
+      throw StateError('Enter valid reservation details.');
+    }
+    await _checkReservationSlot(cafeId, bookingDate, timeSlot);
+    final id = _useFirebase ? _bookingsCol.doc().id :
+        'book_${DateTime.now().microsecondsSinceEpoch}';
+    final booking = TableBooking(
+      id: id, cafeId: cafeId, cafeName: cafeName,
+      customerName: customerName.trim(), customerPhone: customerPhone.trim(),
+      bookingDate: DateTime(bookingDate.year, bookingDate.month, bookingDate.day),
+      timeSlot: timeSlot, guestCount: guestCount, seatingZone: seatingZone,
+      status: BookingStatus.confirmed,
+    );
+    if (_useFirebase) await _bookingsCol.doc(id).set(booking.toMap());
+    _bookings.insert(0, booking);
+    notifyListeners();
+    PassLifecycleService().enqueueBookingSession(booking);
+    return booking;
+  }
+
+  Future<void> rescheduleCheckedBooking(TableBooking booking, DateTime date, String slot) async {
+    await _checkReservationSlot(booking.cafeId, date, slot, ignoreBookingId: booking.id);
+    final normalized = DateTime(date.year, date.month, date.day);
+    if (_useFirebase) {
+      await _bookingsCol.doc(booking.id).update({
+        'bookingDate': Timestamp.fromDate(normalized),
+        'timeSlot': slot,
+        'status': BookingStatus.confirmed.name,
+      });
+    }
+    final index = _bookings.indexWhere((b) => b.id == booking.id);
+    if (index != -1) {
+      _bookings[index] = _bookings[index].copyWith(bookingDate: normalized,
+          timeSlot: slot, status: BookingStatus.confirmed);
+    }
+    notifyListeners();
+  }
 
   void _seedInitialData() {
     final now = DateTime.now();

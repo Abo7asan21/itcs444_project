@@ -5,6 +5,7 @@ import '../../services/booking_service.dart';
 import '../customer/table_booking_screen.dart';
 import 'barista_session_workflow.dart';
 import 'coffee_pass_crud_screen.dart';
+import 'owner_booking_calendar_screen.dart';
 
 class OwnerPassesBookingsScreen extends StatefulWidget {
   final String cafeId;
@@ -127,6 +128,20 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
                 ),
               ),
 
+              const SizedBox(height: 16),
+
+              // Daily, weekly and monthly calendar, owner bookings and working hours.
+              ElevatedButton.icon(
+                icon: const Icon(Icons.calendar_month_outlined),
+                label: const Text('Booking Calendar & Working Hours'),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => OwnerBookingCalendarScreen(
+                    cafeId: widget.cafeId,
+                    cafeName: widget.cafeName,
+                  )),
+                ),
+              ),
               const SizedBox(height: 16),
 
               // Barista Live Workflow & Session Pipeline (Milestone 3 Core Requirement)
