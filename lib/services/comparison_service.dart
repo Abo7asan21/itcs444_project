@@ -156,8 +156,8 @@ class ComparisonService extends ChangeNotifier {
   }
 
   void _initDefaultState() {
-    // Default pair: Roast Craft (Seef) vs The Dot (Adliya)
-    _selectedCafeIds.addAll(['cafe_seef_01', 'cafe_adliya_02']);
+    // Start cleanly with 0 selected cafes so users pick their own comparison set
+    _selectedCafeIds.clear();
 
     // Pre-seed 2 realistic saved comparison lists for presentation & evaluation
     _savedLists.addAll([
@@ -216,12 +216,17 @@ class ComparisonService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Removes a cafe from comparison (minimum 2 maintained)
+  /// Removes a cafe from comparison (down to 1 or 0 cafes).
   bool removeCafeFromCompare(String cafeId) {
-    if (_selectedCafeIds.length <= 2) return false;
     final removed = _selectedCafeIds.remove(cafeId);
     if (removed) notifyListeners();
     return removed;
+  }
+
+  /// Clears all cafes currently selected for comparison.
+  void clearComparison() {
+    _selectedCafeIds.clear();
+    notifyListeners();
   }
 
   /// Sets a specific preset group of cafes

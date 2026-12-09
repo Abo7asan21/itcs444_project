@@ -323,13 +323,13 @@ class _OwnerBookingCalendarScreenState extends State<OwnerBookingCalendarScreen>
   Widget _daily(List<TableBooking> bookings, List<BlockedSlot> blocked,
       Map<int, WorkingDayHours> hours) {
     final h = hours[_date.weekday] ?? const WorkingDayHours();
-    final time = (int minutes) => TimeOfDay(hour: minutes ~/ 60,
-      minute: minutes % 60).format(context);
+    String formatTime(int minutes) =>
+        TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60).format(context);
     return Card(child: Padding(padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _sectionHeading('Daily Schedule', _fullDate(_date)),
         const SizedBox(height: 8),
-        Text(h.isOpen ? 'Working hours: ${time(h.startMinute)} – ${time(h.endMinute)}'
+        Text(h.isOpen ? 'Working hours: ${formatTime(h.startMinute)} – ${formatTime(h.endMinute)}'
           : 'Branch closed on this day', style: TextStyle(color: h.isOpen ? _muted : AppTheme.alertRed)),
         const SizedBox(height: 16),
         for (final slot in BookingService.standardTimeSlots)

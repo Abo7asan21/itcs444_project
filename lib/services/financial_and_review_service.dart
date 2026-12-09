@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../data/mock_coffee_data.dart';
 import '../models/booking_and_pass_models.dart';
 import '../models/financial_and_review_models.dart';
+import '../models/order_model.dart';
 import 'pass_lifecycle_service.dart';
 
 /// Dynamically computed financial metrics for a specific cafe branch.
@@ -253,6 +254,7 @@ class FinancialAndReviewService extends ChangeNotifier {
     required List<CustomerPassSubscription> passes,
     required List<CoffeePassOffering> offerings,
     required List<ExpenseTransaction> expenses,
+    List<CafeOrder> orders = const [],
     double pricePerGuestBHD = 2.500,
   }) {
     // 1. Revenue from active/confirmed/seated/completed bookings
@@ -276,12 +278,20 @@ class FinancialAndReviewService extends ChangeNotifier {
       }
     }
 
-    // 3. Walk-in / counter revenue (0 for brand-new branches with no activity)
-    final double walkInsRev = 0.0;
+    // 3. Walk-in / drink orders revenue synced from Firestore `orders` collection
+    final double walkInsRev = double.parse(
+      orders
+          .fold<double>(0.0, (total, order) => total + order.totalAmountBHD)
+          .toStringAsFixed(3),
+    );
 
-    final double gross = bookingsRev + passesRev + walkInsRev;
-    final double expTotal = expenses.fold<double>(0.0, (total, e) => total + e.amountBHD);
-    final double net = gross - expTotal;
+    final double gross = double.parse(
+      (bookingsRev + passesRev + walkInsRev).toStringAsFixed(3),
+    );
+    final double expTotal = double.parse(
+      expenses.fold<double>(0.0, (total, e) => total + e.amountBHD).toStringAsFixed(3),
+    );
+    final double net = double.parse((gross - expTotal).toStringAsFixed(3));
 
     final List<MonthlyRevenuePoint> points = [
       const MonthlyRevenuePoint(month: 'Jun', revenueBHD: 0.0),

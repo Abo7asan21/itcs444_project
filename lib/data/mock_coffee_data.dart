@@ -333,7 +333,7 @@ class MockCoffeeData {
     try {
       return mockCafes.firstWhere((c) => c.id == id);
     } catch (_) {
-      return mockCafes.isNotEmpty ? mockCafes.first : null;
+      return null;
     }
   }
 

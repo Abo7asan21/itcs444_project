@@ -31,12 +31,15 @@ class OrderService extends ChangeNotifier {
   List<OrderItem> get cartItems => List.unmodifiable(_cartItems);
   int get cartCount => _cartItems.fold<int>(0, (total, item) => total + item.quantity);
 
-  double get cartSubtotalBHD =>
-      _cartItems.fold<double>(0.0, (total, item) => total + item.lineTotalBHD);
+  double _roundBHD(double val) => double.parse(val.toStringAsFixed(3));
+
+  double get cartSubtotalBHD => _roundBHD(
+        _cartItems.fold<double>(0.0, (total, item) => total + item.lineTotalBHD),
+      );
 
   /// Bahrain 10% VAT
-  double get cartVatBHD => cartSubtotalBHD * 0.10;
-  double get cartTotalBHD => cartSubtotalBHD + cartVatBHD;
+  double get cartVatBHD => _roundBHD(cartSubtotalBHD * 0.10);
+  double get cartTotalBHD => _roundBHD(cartSubtotalBHD + cartVatBHD);
 
   static double sizeUpcharge(String size) {
     switch (size) {
@@ -63,7 +66,7 @@ class OrderService extends ChangeNotifier {
     _cartCafeId = cafe.id;
     _cartCafeName = cafe.name;
 
-    final unitPrice = item.priceBHD + sizeUpcharge(size);
+    final unitPrice = _roundBHD(item.priceBHD + sizeUpcharge(size));
     final existingIndex = _cartItems.indexWhere(
       (i) => i.itemId == item.id && i.size == size,
     );
@@ -114,11 +117,14 @@ class OrderService extends ChangeNotifier {
 
   /// Places an order to Cloud Firestore (`orders/{order.id}`) and clears the cart.
   Future<void> placeOrder(CafeOrder order) async {
-    _localOrders.insert(0, order);
+    final roundedOrder = order.copyWith(
+      totalAmountBHD: _roundBHD(order.totalAmountBHD),
+    );
+    _localOrders.insert(0, roundedOrder);
     clearCart();
 
     if (_useFirebase) {
-      await _ordersCol.doc(order.id).set(order.toMap());
+      await _ordersCol.doc(roundedOrder.id).set(roundedOrder.toMap());
     }
   }
 

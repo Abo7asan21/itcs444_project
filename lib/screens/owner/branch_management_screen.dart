@@ -361,8 +361,9 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                         return DropdownMenuItem(value: n, child: Text(n));
                       }).toList(),
                       onChanged: (val) {
-                        if (val != null)
+                        if (val != null) {
                           setState(() => _selectedNeighborhood = val);
+                        }
                       },
                     ),
                     const SizedBox(height: 14),
@@ -417,10 +418,12 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                               ),
                             ),
                             validator: (val) {
-                              if (val == null || val.trim().isEmpty)
+                              if (val == null || val.trim().isEmpty) {
                                 return 'Required';
-                              if (int.tryParse(val.trim()) == null)
+                              }
+                              if (int.tryParse(val.trim()) == null) {
                                 return 'Invalid';
+                              }
                               return null;
                             },
                           ),
@@ -469,8 +472,9 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                         return DropdownMenuItem(value: tier, child: Text(tier));
                       }).toList(),
                       onChanged: (val) {
-                        if (val != null)
+                        if (val != null) {
                           setState(() => _selectedWifiTier = val);
+                        }
                       },
                     ),
                     const SizedBox(height: 14),
@@ -489,8 +493,9 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
                         return DropdownMenuItem(value: lvl, child: Text(lvl));
                       }).toList(),
                       onChanged: (val) {
-                        if (val != null)
+                        if (val != null) {
                           setState(() => _selectedNoiseLevel = val);
+                        }
                       },
                     ),
                     const SizedBox(height: 10),

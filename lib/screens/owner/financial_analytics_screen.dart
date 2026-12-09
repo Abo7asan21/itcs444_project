@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/booking_and_pass_models.dart';
 import '../../models/financial_and_review_models.dart';
+import '../../models/order_model.dart';
 import '../../services/booking_service.dart';
 import '../../services/financial_and_review_service.dart';
+import '../../services/order_service.dart';
 import '../../services/pass_lifecycle_service.dart';
 import '../../widgets/animated_counter_text.dart';
 
@@ -49,7 +51,12 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
         onPressed: () => _showLogExpenseDialog(context),
       ),
       body: ListenableBuilder(
-        listenable: Listenable.merge([_service, BookingService(), PassLifecycleService()]),
+        listenable: Listenable.merge([
+          _service,
+          BookingService(),
+          PassLifecycleService(),
+          OrderService(),
+        ]),
         builder: (context, _) {
           return StreamBuilder<List<ExpenseTransaction>>(
             stream: _service.streamExpensesForCafe(widget.cafeId),
@@ -67,17 +74,23 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
                         stream: BookingService().streamPassOfferingsForCafe(widget.cafeId),
                         initialData: BookingService().getPassOfferingsForCafe(widget.cafeId),
                         builder: (context, offeringsSnap) {
-                          final allCafeExpenses = expensesSnap.data ?? const <ExpenseTransaction>[];
-                          final allBookings = bookingsSnap.data ?? const <TableBooking>[];
-                          final allPasses = passesSnap.data ?? const <CustomerPassSubscription>[];
-                          final allOfferings = offeringsSnap.data ?? const <CoffeePassOffering>[];
+                          return StreamBuilder<List<CafeOrder>>(
+                            stream: OrderService().getOrdersForCafe(widget.cafeId),
+                            initialData: OrderService().getLocalOrdersForCafe(widget.cafeId),
+                            builder: (context, ordersSnap) {
+                              final allCafeExpenses = expensesSnap.data ?? const <ExpenseTransaction>[];
+                              final allBookings = bookingsSnap.data ?? const <TableBooking>[];
+                              final allPasses = passesSnap.data ?? const <CustomerPassSubscription>[];
+                              final allOfferings = offeringsSnap.data ?? const <CoffeePassOffering>[];
+                              final allOrders = ordersSnap.data ?? const <CafeOrder>[];
 
-                          final stats = FinancialAndReviewService.computeBranchFinancials(
-                            bookings: allBookings,
-                            passes: allPasses,
-                            offerings: allOfferings,
-                            expenses: allCafeExpenses,
-                          );
+                              final stats = FinancialAndReviewService.computeBranchFinancials(
+                                bookings: allBookings,
+                                passes: allPasses,
+                                offerings: allOfferings,
+                                expenses: allCafeExpenses,
+                                orders: allOrders,
+                              );
 
                           final filteredExpenses = _selectedStatusFilter == 'All'
                               ? allCafeExpenses
@@ -209,6 +222,8 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
               ],
             ),
           );
+                            },
+                          );
                         },
                       );
                     },

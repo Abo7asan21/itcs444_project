@@ -8,6 +8,7 @@ import 'package:itcs444_project/core/theme/app_theme.dart';
 import 'package:itcs444_project/data/mock_coffee_data.dart';
 import 'package:itcs444_project/main.dart';
 import 'package:itcs444_project/models/cafe_menu_item.dart';
+import 'package:itcs444_project/models/order_model.dart';
 import 'package:itcs444_project/models/user_profile.dart';
 import 'package:itcs444_project/screens/customer/cafe_comparison_screen.dart';
 import 'package:itcs444_project/screens/customer/cafe_details_screen.dart';
@@ -128,7 +129,7 @@ void main() {
   setUp(() {
     AuthService().logout();
     ComparisonService().resetFilterCriteria();
-    ComparisonService().setComparisonPair(['cafe_seef_01', 'cafe_adliya_02']);
+    ComparisonService().clearComparison();
   });
 
   testWidgets('Renders LoginScreen with validated fields and 1-Tap Demo buttons', (WidgetTester tester) async {
@@ -161,12 +162,16 @@ void main() {
 
     // Verify Tab 0 (Explore)
     expect(find.text('Explore'), findsOneWidget);
-    expect(find.text('Compare'), findsOneWidget);
+    final compareTab = find.descendant(
+      of: find.byType(BottomNavigationBar),
+      matching: find.text('Compare'),
+    );
+    expect(compareTab, findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Specialty Cafes in Bahrain'), findsOneWidget);
 
     // Switch to Tab 1 (Compare)
-    await tester.tap(find.text('Compare'));
+    await tester.tap(compareTab);
     await tester.pumpAndSettle();
     expect(find.text('RoastRadar Matrix'), findsOneWidget);
     expect(find.text('Side-by-Side Specialty Cafe Comparison Tool'), findsOneWidget);
@@ -202,18 +207,46 @@ void main() {
     await tester.tap(find.text('Quick Login as Customer (Salem)'));
     await tester.pumpAndSettle();
 
-    // Navigate to Compare tab
-    await tester.tap(find.text('Compare'));
+    // Navigate to Compare tab (starts empty with 0 selected cafes)
+    final compareTab = find.descendant(
+      of: find.byType(BottomNavigationBar),
+      matching: find.text('Compare'),
+    );
+    await tester.tap(compareTab);
     await tester.pumpAndSettle();
 
-    // Verify comparison categories are rendered
+    expect(find.text('Build Your Side-by-Side Comparison'), findsOneWidget);
+    expect(find.text('+ Select Cafe 1'), findsWidgets);
+    expect(find.text('+ Select Cafe 2'), findsWidgets);
+
+    // Verify comparison categories are rendered even at 0 cafes
     expect(find.text('Drink Pricing in BHD'), findsOneWidget);
     expect(find.text('Work & Study Environment'), findsOneWidget);
     expect(find.text('Seating & Comfort'), findsOneWidget);
     expect(find.text('Convenience & Facilities'), findsOneWidget);
 
+    // Add Cafe 1 (Roast Craft)
+    await tester.tap(find.text('Add Cafe'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Roast Craft Coffee Roasters').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Roast Craft Coffee Roasters'), findsWidgets);
+    expect(find.text('+ Select Cafe 2 to Compare'), findsWidgets);
+
+    // Add Cafe 2 (The Dot)
+    await tester.tap(find.text('Add Cafe'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('The Dot Specialty Lab').last);
+    await tester.pumpAndSettle();
+
     // Verify best value badges are calculated and rendered
     expect(find.text('Best Value'), findsWidgets);
+
+    // Tap Clear All and verify reset to 0 cafes
+    await tester.tap(find.text('Clear All'));
+    await tester.pumpAndSettle();
+    expect(find.text('+ Select Cafe 1'), findsWidgets);
 
     // Switch to preset: Study Spots
     final presetChip = find.text('Study Spots');
@@ -292,12 +325,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tap compare action on the first cafe card in the feed
-    final compareButton = find.widgetWithText(OutlinedButton, 'Comparing').first;
+    final compareButton = find.widgetWithText(OutlinedButton, 'Compare').first;
     await tester.tap(compareButton);
     await tester.pumpAndSettle();
 
-    // Verify auto-switched to Compare tab
+    // Verify auto-switched to Compare tab with Cafe 1 loaded and Slot 2 empty
     expect(find.text('RoastRadar Matrix'), findsOneWidget);
+    expect(find.text('+ Select Cafe 2 to Compare'), findsWidgets);
   });
 
   testWidgets('Quick login as Owner routes to Cafe Owner Navigation Shell with 3 tabs', (WidgetTester tester) async {
@@ -1233,6 +1267,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     // 1. Comparison Matrix shows Seating & Comfort rows
+    ComparisonService().setComparisonPair(['cafe_seef_01', 'cafe_adliya_02']);
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
@@ -1311,5 +1346,65 @@ void main() {
 
     expect(find.byIcon(Icons.event_seat_rounded), findsAtLeastNWidgets(1));
     expect(find.text('Outdoor Patio'), findsAtLeastNWidgets(1));
+  });
+
+  testWidgets('Audit Polish: BHD 3-decimal rounding, order walk-in revenue sync, and null lookup', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    // 1. Safe null lookup in MockCoffeeData
+    expect(MockCoffeeData.getCafeById('non_existent_cafe_id'), isNull);
+    expect(MockCoffeeData.getCafeById('cafe_seef_01'), isNotNull);
+
+    // 2. Cart 3-decimal rounding (2.400 * 1.10 = 2.640 exact, not 2.6400000000000006)
+    final orderService = OrderService();
+    orderService.clearCart();
+    final cafe = MockCoffeeData.mockCafes.first;
+    const sampleItem = CafeMenuItem(
+      id: 'audit_item_01',
+      name: 'Audit Pour-Over',
+      category: 'Pour-Over (V60)',
+      priceBHD: 2.400,
+      description: 'Test brew',
+      beanOrigin: 'Ethiopia',
+      tastingNotes: ['Floral'],
+      imageUrl: '',
+    );
+    orderService.addToCart(cafe: cafe, item: sampleItem, size: 'Small', quantity: 1);
+
+    expect(orderService.cartSubtotalBHD, 2.400);
+    expect(orderService.cartVatBHD, 0.240);
+    expect(orderService.cartTotalBHD, 2.640);
+
+    // 3. Placing an order on a fresh branch updates FinancialAnalyticsScreen Walk-ins revenue
+    await orderService.placeOrder(
+      CafeOrder(
+        id: 'ord_audit_01',
+        cafeId: 'cafe_audit_new',
+        cafeName: 'Audit Cafe',
+        customerName: 'Salem Al-Haddad',
+        customerPhone: '39123456',
+        items: orderService.cartItems,
+        totalAmountBHD: 2.6399999999999997,
+        paymentMethod: 'Online Payment',
+        createdAt: DateTime.now(),
+      ),
+    );
+    expect(orderService.getLocalOrdersForCafe('cafe_audit_new').first.totalAmountBHD, 2.640);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const FinancialAnalyticsScreen(
+          cafeId: 'cafe_audit_new',
+          cafeName: 'Audit Cafe',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Walk-ins'), findsOneWidget);
+    expect(find.text('2.640 BHD'), findsAtLeastNWidgets(2));
   });
 }

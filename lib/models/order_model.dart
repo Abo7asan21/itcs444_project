@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+double _roundBHD(double val) => double.parse(val.toStringAsFixed(3));
+
 DateTime _parseOrderDate(dynamic raw) {
   if (raw is Timestamp) return raw.toDate();
   if (raw is DateTime) return raw;
@@ -26,7 +28,7 @@ class OrderItem {
     this.imageUrl = '',
   });
 
-  double get lineTotalBHD => priceBHD * quantity;
+  double get lineTotalBHD => _roundBHD(priceBHD * quantity);
   String get formattedLineTotal => '${lineTotalBHD.toStringAsFixed(3)} BHD';
   String get formattedUnitPrice => '${priceBHD.toStringAsFixed(3)} BHD';
 
@@ -53,7 +55,7 @@ class OrderItem {
       'itemId': itemId,
       'itemName': itemName,
       'size': size,
-      'priceBHD': priceBHD,
+      'priceBHD': _roundBHD(priceBHD),
       'quantity': quantity,
       'imageUrl': imageUrl,
     };
@@ -64,7 +66,7 @@ class OrderItem {
       itemId: map['itemId'] as String? ?? '',
       itemName: map['itemName'] as String? ?? '',
       size: map['size'] as String? ?? 'Small',
-      priceBHD: (map['priceBHD'] as num?)?.toDouble() ?? 0.0,
+      priceBHD: _roundBHD((map['priceBHD'] as num?)?.toDouble() ?? 0.0),
       quantity: (map['quantity'] as num?)?.toInt() ?? 1,
       imageUrl: map['imageUrl'] as String? ?? '',
     );
@@ -157,7 +159,7 @@ class CafeOrder {
       'customerName': customerName,
       'customerPhone': customerPhone,
       'items': items.map((e) => e.toMap()).toList(),
-      'totalAmountBHD': totalAmountBHD,
+      'totalAmountBHD': _roundBHD(totalAmountBHD),
       'paymentMethod': paymentMethod,
       'status': status,
       'createdAt': Timestamp.fromDate(createdAt),
@@ -176,7 +178,7 @@ class CafeOrder {
               .map((e) => OrderItem.fromMap(Map<String, dynamic>.from(e)))
               .toList() ??
           const <OrderItem>[],
-      totalAmountBHD: (map['totalAmountBHD'] as num?)?.toDouble() ?? 0.0,
+      totalAmountBHD: _roundBHD((map['totalAmountBHD'] as num?)?.toDouble() ?? 0.0),
       paymentMethod: map['paymentMethod'] as String? ?? 'Pay in Branch upon Receipt',
       status: map['status'] as String? ?? 'Received',
       createdAt: _parseOrderDate(map['createdAt']),

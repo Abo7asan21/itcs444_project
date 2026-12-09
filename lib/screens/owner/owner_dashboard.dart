@@ -3,10 +3,12 @@ import '../../core/theme/app_theme.dart';
 import '../../data/mock_coffee_data.dart';
 import '../../models/booking_and_pass_models.dart';
 import '../../models/cafe_branch.dart';
+import '../../models/order_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/booking_service.dart';
 import '../../services/cafe_repository.dart';
 import '../../services/financial_and_review_service.dart';
+import '../../services/order_service.dart';
 import '../../services/pass_lifecycle_service.dart';
 import '../../widgets/user_avatar.dart';
 import 'financial_analytics_screen.dart';
@@ -246,20 +248,26 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
                   stream: BookingService().streamPassOfferingsForCafe(cafeId),
                   initialData: BookingService().getPassOfferingsForCafe(cafeId),
                   builder: (context, offeringsSnap) {
-                    final allBookings = bookingsSnap.data ?? const <TableBooking>[];
-                    final activeBookingsCount = allBookings
-                        .where((b) => b.status == BookingStatus.confirmed || b.status == BookingStatus.seated)
-                        .length;
-                    final allPasses = passesSnap.data ?? const <CustomerPassSubscription>[];
-                    final activePassesCount = allPasses.where((p) => p.remainingCups > 0).length;
-                    final offerings = offeringsSnap.data ?? const <CoffeePassOffering>[];
+                    return StreamBuilder<List<CafeOrder>>(
+                      stream: OrderService().getOrdersForCafe(cafeId),
+                      initialData: OrderService().getLocalOrdersForCafe(cafeId),
+                      builder: (context, ordersSnap) {
+                        final allBookings = bookingsSnap.data ?? const <TableBooking>[];
+                        final activeBookingsCount = allBookings
+                            .where((b) => b.status == BookingStatus.confirmed || b.status == BookingStatus.seated)
+                            .length;
+                        final allPasses = passesSnap.data ?? const <CustomerPassSubscription>[];
+                        final activePassesCount = allPasses.where((p) => p.remainingCups > 0).length;
+                        final offerings = offeringsSnap.data ?? const <CoffeePassOffering>[];
+                        final allOrders = ordersSnap.data ?? const <CafeOrder>[];
 
-                    final stats = FinancialAndReviewService.computeBranchFinancials(
-                      bookings: allBookings,
-                      passes: allPasses,
-                      offerings: offerings,
-                      expenses: const [],
-                    );
+                        final stats = FinancialAndReviewService.computeBranchFinancials(
+                          bookings: allBookings,
+                          passes: allPasses,
+                          offerings: offerings,
+                          expenses: const [],
+                          orders: allOrders,
+                        );
 
                     final bookingsLabel = activeBookingsCount == 1
                         ? '1 Table'
@@ -369,6 +377,8 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
                           ),
                         ),
                       ],
+                    );
+                      },
                     );
                   },
                 );
