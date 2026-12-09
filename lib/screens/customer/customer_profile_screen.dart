@@ -4,6 +4,7 @@ import '../../models/booking_and_pass_models.dart';
 import '../../models/order_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/booking_service.dart';
+import '../../services/favorites_service.dart';
 import '../../services/order_service.dart';
 import '../../services/pass_lifecycle_service.dart';
 import '../../widgets/image_picker_bottom_sheet.dart';
@@ -39,33 +40,9 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
     'Cold Brew',
   ];
 
-  // Pre-curated favorite drink gallery items
-  final List<Map<String, String>> _favoriteDrinks = const [
-    {
-      'title': 'Ethiopian Yirgacheffe V60',
-      'cafe': 'Roast Craft • Seef',
-      'notes': 'Floral & Bergamot notes',
-      'image': 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=400&q=80',
-    },
-    {
-      'title': 'Signature Spanish Latte',
-      'cafe': 'Black 22 • Saar',
-      'notes': 'Silky textured condensed milk',
-      'image': 'https://images.unsplash.com/photo-1541167760496-1628856ab772?auto=format&fit=crop&w=400&q=80',
-    },
-    {
-      'title': 'Double Cortado',
-      'cafe': 'The Dot • Adliya',
-      'notes': '1:1 ratio with Brazilian beans',
-      'image': 'https://images.unsplash.com/photo-1534778101976-62847782c213?auto=format&fit=crop&w=400&q=80',
-    },
-    {
-      'title': 'Nitro Cold Brew',
-      'cafe': 'Dose • Zallaq Springs',
-      'notes': 'Velvety crema, cold steeped',
-      'image': 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=400&q=80',
-    },
-  ];
+  // Favorite drinks live in FavoritesService so the gallery stays in sync
+  // with the heart icon on the item details screen.
+  final FavoritesService _favoritesService = FavoritesService();
 
   @override
   void initState() {
@@ -651,49 +628,62 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
     );
   }
 
+  /// Removes a drink from the favorites gallery (heart tap on a card).
+  void _removeFavorite(FavoriteDrink drink) {
+    _favoritesService.removeByItemId(drink.itemId);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Removed "${drink.name}" from favorites.'),
+          duration: const Duration(seconds: 1),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   Widget _buildPhotoGallery(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return ListenableBuilder(
+      listenable: _favoritesService,
+      builder: (context, _) {
+        final favorites = _favoritesService.allFavorites;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                'Favorite Specialty Drinks',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: isDark
-                      ? AppTheme.creamOatMilk
-                      : AppTheme.deepEspresso,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Favorite Specialty Drinks',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: isDark
+                          ? AppTheme.creamOatMilk
+                          : AppTheme.deepEspresso,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Text(
+                  '${favorites.length} Saved',
+                  style: const TextStyle(
+                    color: AppTheme.primaryCaramel,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Text(
-              '${_favoriteDrinks.length} Curated',
-              style: const TextStyle(
-                color: AppTheme.primaryCaramel,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 140,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _favoriteDrinks.length,
-            separatorBuilder: (context, index) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final drink = _favoriteDrinks[index];
-              return Container(
-                width: 160,
+            const SizedBox(height: 10),
+            if (favorites.isEmpty)
+              Container(
+                height: 110,
+                width: double.infinity,
                 decoration: BoxDecoration(
                   color: isDark ? AppTheme.darkMocha : Colors.white,
                   borderRadius: BorderRadius.circular(12),
@@ -701,73 +691,128 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                     color: isDark ? AppTheme.mochaBorder : AppTheme.warmBorder,
                   ),
                 ),
-                clipBehavior: Clip.antiAlias,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Expanded(
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.network(
-                            drink['image']!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (ctx, err, stack) => Container(
-                              color: AppTheme.accentFroth,
-                              child: const Icon(Icons.coffee, color: AppTheme.primaryCaramel),
-                            ),
-                          ),
-                          Positioned(
-                            top: 6,
-                            right: 6,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.6),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.favorite, size: 12, color: Colors.redAccent),
-                            ),
-                          ),
-                        ],
+                    const Icon(
+                      Icons.favorite_border_rounded,
+                      size: 30,
+                      color: AppTheme.textMuted,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'No favorite drinks yet.',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                        color: isDark ? AppTheme.creamOatMilk : AppTheme.darkRoast,
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            drink['title']!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: isDark
-                                  ? AppTheme.creamOatMilk
-                                  : AppTheme.darkRoast,
-                            ),
-                          ),
-                          Text(
-                            drink['cafe']!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: isDark ? Colors.white60 : AppTheme.textMuted,
-                            ),
-                          ),
-                        ],
+                    const SizedBox(height: 4),
+                    Text(
+                      'Tap the heart on any drink to save it here.',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: isDark ? Colors.white60 : AppTheme.textMuted,
                       ),
                     ),
                   ],
                 ),
-              );
-            },
-          ),
-        ),
-      ],
+              )
+            else
+              SizedBox(
+                height: 140,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: favorites.length,
+                  separatorBuilder: (context, index) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final drink = favorites[index];
+                    return Container(
+                      width: 160,
+                      decoration: BoxDecoration(
+                        color: isDark ? AppTheme.darkMocha : Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isDark ? AppTheme.mochaBorder : AppTheme.warmBorder,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.network(
+                                  drink.imageUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (ctx, err, stack) => Container(
+                                    color: AppTheme.accentFroth,
+                                    child: const Icon(Icons.coffee, color: AppTheme.primaryCaramel),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 6,
+                                  right: 6,
+                                  child: GestureDetector(
+                                    onTap: () => _removeFavorite(drink),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(alpha: 0.6),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.favorite,
+                                        size: 12,
+                                        color: Colors.redAccent,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  drink.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: isDark
+                                        ? AppTheme.creamOatMilk
+                                        : AppTheme.darkRoast,
+                                  ),
+                                ),
+                                Text(
+                                  drink.cafeLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: isDark ? Colors.white60 : AppTheme.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 

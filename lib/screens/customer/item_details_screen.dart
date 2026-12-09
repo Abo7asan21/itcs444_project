@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/cafe_branch.dart';
 import '../../models/cafe_menu_item.dart';
+import '../../services/favorites_service.dart';
 import '../../services/order_service.dart';
 import 'cart_screen.dart';
 
@@ -21,6 +22,7 @@ class ItemDetailsScreen extends StatefulWidget {
 
 class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
   final OrderService _orderService = OrderService();
+  final FavoritesService _favoritesService = FavoritesService();
   String _selectedSize = 'Small';
   int _quantity = 1;
 
@@ -35,6 +37,26 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
 
   double get _totalPrice => _unitPrice * _quantity;
 
+  /// Toggles the heart icon and shows feedback; the profile gallery
+  /// updates reactively through [FavoritesService].
+  void _toggleFavorite() {
+    final wasAdded = _favoritesService.toggleFavorite(
+      cafe: widget.cafe,
+      item: widget.item,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          wasAdded
+              ? 'Added "${widget.item.name}" to your favorite drinks!'
+              : 'Removed "${widget.item.name}" from favorites.',
+        ),
+        duration: const Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -45,6 +67,25 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
       appBar: AppBar(
         title: Text(item.name),
         actions: [
+          // Favorite toggle: adds/removes this drink from the customer's
+          // "Favorite Specialty Drinks" gallery on the profile screen.
+          ListenableBuilder(
+            listenable: _favoritesService,
+            builder: (context, _) {
+              final isFav = _favoritesService.isFavorite(
+                item.id,
+                cafeId: widget.cafe.id,
+              );
+              return IconButton(
+                tooltip: isFav ? 'Remove from Favorites' : 'Add to Favorites',
+                onPressed: _toggleFavorite,
+                icon: Icon(
+                  isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  color: isFav ? AppTheme.alertRed : null,
+                ),
+              );
+            },
+          ),
           ListenableBuilder(
             listenable: _orderService,
             builder: (context, _) {
