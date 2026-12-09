@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-import '../data/mock_coffee_data.dart';
 import '../models/cafe_branch.dart';
 import 'auth_service.dart';
 
@@ -191,19 +190,13 @@ class ComparisonService extends ChangeNotifier {
     return list;
   }
 
-  /// Resolved CafeBranch models for currently selected IDs
-  List<CafeBranch> get selectedCafes =>
-      resolveSelectedCafes(MockCoffeeData.mockCafes);
-
   bool isCafeSelected(String cafeId) => _selectedCafeIds.contains(cafeId);
 
-  /// Adds a cafe to comparison if not already selected and under limit (max 3)
+  /// Adds a cafe to comparison if not already selected and under limit (max 3).
+  /// Returns false when the cafe is already selected or the matrix is full.
   bool addCafeToCompare(String cafeId) {
     if (_selectedCafeIds.contains(cafeId)) return false;
-    if (_selectedCafeIds.length >= 3) {
-      // Replace last one if at capacity
-      _selectedCafeIds.removeLast();
-    }
+    if (_selectedCafeIds.length >= 3) return false;
     _selectedCafeIds.add(cafeId);
     notifyListeners();
     return true;

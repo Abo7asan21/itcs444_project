@@ -71,11 +71,14 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
     setState(() => _savingBooking = true);
     try {
       final user = AuthService().currentUser;
+      if (user == null) {
+        throw StateError('Please sign in to reserve a table.');
+      }
       final booking = await _bookingService.createCheckedBooking(
         cafeId: widget.cafe.id,
         cafeName: widget.cafe.name,
-        customerName: user?.name ?? 'Salem Al-Haddad',
-        customerPhone: user?.phone ?? '39123456',
+        customerName: user.name,
+        customerPhone: user.phone,
         bookingDate: _selectedDate,
         timeSlot: _selectedTimeSlot!,
         guestCount: _guestCount,
@@ -246,11 +249,14 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
                         spacing: 8,
                         runSpacing: 8,
                         children: BookingService.standardTimeSlots.map((slot) {
+                          // Zone-aware: a slot is only taken if THIS zone has
+                          // an active booking at this time (each zone has its own tables).
                           final isBooked = liveBookings.any((b) =>
                               b.bookingDate.year == _selectedDate.year &&
                               b.bookingDate.month == _selectedDate.month &&
                               b.bookingDate.day == _selectedDate.day &&
                               b.timeSlot == slot &&
+                              b.seatingZone == _selectedZone &&
                               b.isActive);
                           final isBlocked = liveBlocked.any((s) =>
                               s.date.year == _selectedDate.year &&
@@ -455,10 +461,11 @@ class _TableBookingScreenState extends State<TableBookingScreen> {
 
 /// Reusable modal sheet allowing both customers and owners to reschedule a table reservation.
 void showRescheduleModal(BuildContext context, TableBooking booking) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: isDark ? AppTheme.darkMocha : Colors.white,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -481,16 +488,23 @@ class _RescheduleSheetContentState extends State<_RescheduleSheetContent> {
   late DateTime _selectedDate;
   late String _selectedTimeSlot;
   bool _saving = false;
+  late final Stream<List<TableBooking>> _bookingsStream;
+  late final Stream<List<BlockedSlot>> _blockedStream;
+  late final Stream<Map<int, WorkingDayHours>> _hoursStream;
 
   @override
   void initState() {
     super.initState();
     _selectedDate = widget.booking.bookingDate;
     _selectedTimeSlot = widget.booking.timeSlot;
+    _bookingsStream = BookingService().streamBookingsForCafe(widget.booking.cafeId);
+    _blockedStream = BookingService().streamBlockedSlotsForCafe(widget.booking.cafeId);
+    _hoursStream = BookingService().streamWorkingHours(widget.booking.cafeId);
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final selectableDates = List.generate(7, (i) => today.add(Duration(days: i)));
@@ -505,13 +519,17 @@ class _RescheduleSheetContentState extends State<_RescheduleSheetContent> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.edit_calendar_rounded, color: AppTheme.primaryCaramel),
-                    SizedBox(width: 8),
+                    const Icon(Icons.edit_calendar_rounded, color: AppTheme.primaryCaramel),
+                    const SizedBox(width: 8),
                     Text(
                       'Reschedule Reservation',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.deepEspresso),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? AppTheme.creamOatMilk : AppTheme.deepEspresso,
+                      ),
                     ),
                   ],
                 ),
@@ -558,28 +576,71 @@ class _RescheduleSheetContentState extends State<_RescheduleSheetContent> {
             ),
             const SizedBox(height: 14),
 
-            // Select Time Slot
+            // Select Time Slot — live availability, same zone, ignoring this booking
             const Text('Pick New Time Slot', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: BookingService.standardTimeSlots.map((slot) {
-                final isSelected = _selectedTimeSlot == slot;
-                return ChoiceChip(
-                  label: Text(slot),
-                  selected: isSelected,
-                  selectedColor: AppTheme.primaryCaramel,
-                  labelStyle: TextStyle(
-                    color: isSelected ? Colors.white : AppTheme.deepEspresso,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    fontSize: 11,
-                  ),
-                  onSelected: (selected) {
-                    if (selected) setState(() => _selectedTimeSlot = slot);
+            StreamBuilder<List<TableBooking>>(
+              stream: _bookingsStream,
+              builder: (context, bookingsSnap) {
+                return StreamBuilder<List<BlockedSlot>>(
+                  stream: _blockedStream,
+                  builder: (context, blockedSnap) {
+                    return StreamBuilder<Map<int, WorkingDayHours>>(
+                      stream: _hoursStream,
+                      builder: (context, hoursSnap) {
+                        final liveBookings = bookingsSnap.data ?? const <TableBooking>[];
+                        final liveBlocked = blockedSnap.data ?? const <BlockedSlot>[];
+                        final hours = hoursSnap.data;
+                        if (hours == null) {
+                          return const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        return Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: BookingService.standardTimeSlots.map((slot) {
+                            final isCurrent = _selectedTimeSlot == slot &&
+                                BookingService.sameDay(_selectedDate, widget.booking.bookingDate);
+                            final isAvailable = isCurrent ||
+                                BookingService.canReserveSlot(
+                                  date: _selectedDate,
+                                  slot: slot,
+                                  hours: hours,
+                                  bookings: liveBookings,
+                                  blocked: liveBlocked,
+                                  ignoreBookingId: widget.booking.id,
+                                  seatingZone: widget.booking.seatingZone,
+                                );
+                            final isSelected = _selectedTimeSlot == slot;
+                            return ChoiceChip(
+                              label: Text(slot),
+                              selected: isSelected,
+                              selectedColor: AppTheme.primaryCaramel,
+                              disabledColor: const Color(0xFFE8E5E0),
+                              labelStyle: TextStyle(
+                                color: !isAvailable
+                                    ? const Color(0xFF9E9E9E)
+                                    : isSelected
+                                        ? Colors.white
+                                        : AppTheme.deepEspresso,
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                fontSize: 11,
+                              ),
+                              onSelected: isAvailable
+                                  ? (selected) {
+                                      if (selected) setState(() => _selectedTimeSlot = slot);
+                                    }
+                                  : null,
+                            );
+                          }).toList(),
+                        );
+                      },
+                    );
                   },
                 );
-              }).toList(),
+              },
             ),
             const SizedBox(height: 20),
 

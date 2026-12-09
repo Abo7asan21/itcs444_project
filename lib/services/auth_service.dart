@@ -176,7 +176,9 @@ class AuthService extends ChangeNotifier {
   }
 
   /// Switches between the customer and owner demo profiles for rubric grading.
+  /// Only allowed for the seeded demo accounts; real users must register separately.
   void switchRole() {
+    if (!isDemoAccount) return;
     if (_currentUser == null || _currentUser!.role == UserRole.cafeOwner) {
       _currentUser = MockCoffeeData.sampleCustomer;
     } else {

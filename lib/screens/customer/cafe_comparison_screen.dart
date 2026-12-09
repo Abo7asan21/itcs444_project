@@ -20,6 +20,15 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
 
   List<CafeBranch> _liveCafes = MockCoffeeData.mockCafes;
 
+  /// Ranks a Wi-Fi tier label: 3 = Ultra, 2 = Fast, 1 = Moderate, 0 = unknown.
+  int _wifiSpeedRank(CafeBranch cafe) {
+    final tier = cafe.wifiSpeedTier.toLowerCase();
+    if (tier.contains('ultra')) return 3;
+    if (tier.contains('fast')) return 2;
+    if (tier.contains('moderate')) return 1;
+    return 0;
+  }
+
   void _showAddCafePicker() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final allCafes = _liveCafes;
@@ -83,8 +92,13 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                 for (final cafe in availableCafes)
                   ListTile(
                     leading: CircleAvatar(
-                      backgroundImage: NetworkImage(cafe.primaryImageUrl),
                       backgroundColor: AppTheme.primaryCaramel,
+                      backgroundImage: cafe.primaryImageUrl.isNotEmpty
+                          ? NetworkImage(cafe.primaryImageUrl)
+                          : null,
+                      child: cafe.primaryImageUrl.isEmpty
+                          ? const Icon(Icons.coffee, color: Colors.white, size: 18)
+                          : null,
                     ),
                     title: Text(
                       cafe.name,
@@ -171,9 +185,11 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
                   TextField(
                     controller: titleController,
                     autofocus: true,
+                    maxLength: 40,
                     decoration: const InputDecoration(
                       labelText: 'List Title',
                       hintText: 'e.g. Top Focus Spots in Seef',
+                      counterText: '',
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -243,7 +259,7 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
           },
         );
       },
-    );
+    ).whenComplete(titleController.dispose);
   }
 
   void _showSavedListsSheet() {
@@ -626,7 +642,13 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
               for (final cafe in cafes)
                 Chip(
                   avatar: CircleAvatar(
-                    backgroundImage: NetworkImage(cafe.primaryImageUrl),
+                    backgroundColor: AppTheme.primaryCaramel,
+                    backgroundImage: cafe.primaryImageUrl.isNotEmpty
+                        ? NetworkImage(cafe.primaryImageUrl)
+                        : null,
+                    child: cafe.primaryImageUrl.isEmpty
+                        ? const Icon(Icons.coffee, color: Colors.white, size: 14)
+                        : null,
                   ),
                   label: Text(
                     cafe.name.split(' ').first,
@@ -809,11 +831,12 @@ class _CafeComparisonScreenState extends State<CafeComparisonScreen> {
             _MatrixRow(
               label: 'Wi-Fi Speed',
               values: cafes.map((c) {
-                final isUltra = c.wifiSpeedTier.toLowerCase().contains('ultra');
+                final isFastest = hasMultiple && cafes.every((other) =>
+                    _wifiSpeedRank(c) >= _wifiSpeedRank(other));
                 return _CellData(
                   text: c.wifiSpeedTier.split(' ').first,
-                  isBest: hasMultiple && isUltra,
-                  badge: (hasMultiple && isUltra) ? '150+ Mbps' : null,
+                  isBest: isFastest,
+                  badge: isFastest && _wifiSpeedRank(c) >= 2 ? 'Fastest' : null,
                 );
               }).toList(),
             ),

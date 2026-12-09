@@ -158,6 +158,11 @@ class BookingService extends ChangeNotifier {
         .isAfter(DateTime.now());
   }
 
+  /// Checks whether [slot] on [date] can be reserved.
+  ///
+  /// When [seatingZone] is provided, a slot only conflicts with active
+  /// bookings in the *same* zone (each zone has its own tables). When it is
+  /// omitted (calendar overview), a slot counts as taken if ANY zone is busy.
   static bool canReserveSlot({
     required DateTime date,
     required String slot,
@@ -165,15 +170,17 @@ class BookingService extends ChangeNotifier {
     required List<TableBooking> bookings,
     required List<BlockedSlot> blocked,
     String? ignoreBookingId,
+    String? seatingZone,
   }) => standardTimeSlots.contains(slot) && isFutureSlot(date, slot) &&
       isWithinWorkingHours(hours, date, slot) &&
       !bookings.any((b) => b.id != ignoreBookingId && b.isActive &&
-          sameDay(b.bookingDate, date) && b.timeSlot == slot) &&
+          sameDay(b.bookingDate, date) && b.timeSlot == slot &&
+          (seatingZone == null || b.seatingZone == seatingZone)) &&
       !blocked.any((b) => sameDay(b.date, date) && b.timeSlot == slot);
 
   // Check the current database before either role creates or moves a reservation.
   Future<void> _checkReservationSlot(String cafeId, DateTime date, String slot,
-      {String? ignoreBookingId}) async {
+      {String? ignoreBookingId, String? seatingZone}) async {
     final hours = await getWorkingHours(cafeId);
     List<TableBooking> bookings = getBookingsForCafe(cafeId);
     List<BlockedSlot> blocked = _blockedSlots.where((b) => b.cafeId == cafeId).toList();
@@ -184,7 +191,7 @@ class BookingService extends ChangeNotifier {
       blocked = s.docs.map((d) => BlockedSlot.fromMap(d.data(), docId: d.id)).toList();
     }
     if (!canReserveSlot(date: date, slot: slot, hours: hours, bookings: bookings,
-        blocked: blocked, ignoreBookingId: ignoreBookingId)) {
+        blocked: blocked, ignoreBookingId: ignoreBookingId, seatingZone: seatingZone)) {
       throw StateError('This slot is unavailable or outside working hours. Choose another.');
     }
   }
@@ -203,7 +210,7 @@ class BookingService extends ChangeNotifier {
         guestCount <= 0 || seatingZone.trim().isEmpty) {
       throw StateError('Enter valid reservation details.');
     }
-    await _checkReservationSlot(cafeId, bookingDate, timeSlot);
+    await _checkReservationSlot(cafeId, bookingDate, timeSlot, seatingZone: seatingZone);
     final id = _useFirebase ? _bookingsCol.doc().id :
         'book_${DateTime.now().microsecondsSinceEpoch}';
     final booking = TableBooking(
@@ -221,7 +228,8 @@ class BookingService extends ChangeNotifier {
   }
 
   Future<void> rescheduleCheckedBooking(TableBooking booking, DateTime date, String slot) async {
-    await _checkReservationSlot(booking.cafeId, date, slot, ignoreBookingId: booking.id);
+    await _checkReservationSlot(booking.cafeId, date, slot,
+        ignoreBookingId: booking.id, seatingZone: booking.seatingZone);
     final normalized = DateTime(date.year, date.month, date.day);
     if (_useFirebase) {
       await _bookingsCol.doc(booking.id).update({
@@ -426,64 +434,7 @@ class BookingService extends ChangeNotifier {
         .toList();
   }
 
-  TableBooking createBooking({
-    required String cafeId,
-    required String cafeName,
-    required String customerName,
-    required String customerPhone,
-    required DateTime bookingDate,
-    required String timeSlot,
-    required int guestCount,
-    required String seatingZone,
-  }) {
-    final docId = 'book_${DateTime.now().millisecondsSinceEpoch}';
-    final booking = TableBooking(
-      id: docId,
-      cafeId: cafeId,
-      cafeName: cafeName,
-      customerName: customerName,
-      customerPhone: customerPhone,
-      bookingDate: bookingDate,
-      timeSlot: timeSlot,
-      guestCount: guestCount,
-      seatingZone: seatingZone,
-      status: BookingStatus.confirmed,
-    );
-
-    _bookings.insert(0, booking);
-    notifyListeners();
-
-    if (_useFirebase) {
-      unawaited(_bookingsCol.doc(docId).set(booking.toMap()));
-    }
-    PassLifecycleService().enqueueBookingSession(booking);
-    return booking;
-  }
-
-  bool rescheduleBooking(String bookingId, DateTime newDate, String newTimeSlot) {
-    final index = _bookings.indexWhere((b) => b.id == bookingId);
-    if (index != -1) {
-      _bookings[index] = _bookings[index].copyWith(
-        bookingDate: newDate,
-        timeSlot: newTimeSlot,
-        status: BookingStatus.confirmed,
-      );
-    }
-    notifyListeners();
-
-    if (_useFirebase) {
-      unawaited(
-        _bookingsCol.doc(bookingId).update({
-          'bookingDate': Timestamp.fromDate(newDate),
-          'timeSlot': newTimeSlot,
-          'status': BookingStatus.confirmed.name,
-        }),
-      );
-      return true;
-    }
-    return index != -1;
-  }
-
+  /// Updates a booking status locally and in Firestore.
   bool updateBookingStatus(String bookingId, BookingStatus newStatus) {
     final index = _bookings.indexWhere((b) => b.id == bookingId);
     if (index != -1) {
@@ -515,23 +466,21 @@ class BookingService extends ChangeNotifier {
         slot.timeSlot == timeSlot);
   }
 
-  bool isSlotBooked(String cafeId, DateTime date, String timeSlot) {
-    return _bookings.any((booking) =>
+  /// Blocks a time slot after validating it does not already have an active
+  /// booking or an existing block. Returns an error message on conflict.
+  String? blockSlot(String cafeId, DateTime date, String timeSlot, String reason) {
+    if (isSlotBlocked(cafeId, date, timeSlot)) {
+      return 'This slot is already blocked.';
+    }
+    if (_bookings.any((booking) =>
         booking.cafeId == cafeId &&
         booking.bookingDate.year == date.year &&
         booking.bookingDate.month == date.month &&
         booking.bookingDate.day == date.day &&
         booking.timeSlot == timeSlot &&
-        booking.isActive);
-  }
-
-  bool isSlotAvailable(String cafeId, DateTime date, String timeSlot) {
-    if (isSlotBlocked(cafeId, date, timeSlot)) return false;
-    if (isSlotBooked(cafeId, date, timeSlot)) return false;
-    return true;
-  }
-
-  void blockSlot(String cafeId, DateTime date, String timeSlot, String reason) {
+        booking.isActive)) {
+      return 'This slot has an active reservation. Cancel or reschedule it first.';
+    }
     final blockId = 'block_${DateTime.now().millisecondsSinceEpoch}';
     final block = BlockedSlot(
       id: blockId,
@@ -546,6 +495,7 @@ class BookingService extends ChangeNotifier {
     if (_useFirebase) {
       unawaited(_blockedCol.doc(blockId).set(block.toMap()));
     }
+    return null;
   }
 
   void unblockSlot(String blockId) {

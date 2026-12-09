@@ -49,18 +49,9 @@ class FinancialAndReviewService extends ChangeNotifier {
   CollectionReference<Map<String, dynamic>> get _reviewsCol =>
       FirebaseFirestore.instance.collection('reviews');
 
-  // Financial Metrics
-  final double totalGrossRevenue = 2845.500;
-  final String growthPercentage = '+14.2%';
-  final double passesRevenue = 1420.000;
-  final double bookingsRevenue = 875.500;
-  final double walkInsRevenue = 550.000;
-
-  final List<MonthlyRevenuePoint> _monthlyRevenue = [];
   final List<ExpenseTransaction> _expenses = [];
   final List<CafeReview> _reviews = [];
 
-  List<MonthlyRevenuePoint> get monthlyRevenue => List.unmodifiable(_monthlyRevenue);
   List<ExpenseTransaction> get allExpenses => List.unmodifiable(_expenses);
   List<CafeReview> get allReviews => List.unmodifiable(_reviews);
 
@@ -92,15 +83,6 @@ class FinancialAndReviewService extends ChangeNotifier {
   ];
 
   void _seedInitialData() {
-    _monthlyRevenue.addAll(const [
-      MonthlyRevenuePoint(month: 'Jun', revenueBHD: 1890.000),
-      MonthlyRevenuePoint(month: 'Jul', revenueBHD: 2045.250),
-      MonthlyRevenuePoint(month: 'Aug', revenueBHD: 2180.000),
-      MonthlyRevenuePoint(month: 'Sep', revenueBHD: 2350.750),
-      MonthlyRevenuePoint(month: 'Oct', revenueBHD: 2491.500),
-      MonthlyRevenuePoint(month: 'Nov', revenueBHD: 2845.500),
-    ]);
-
     _expenses.addAll([
       ExpenseTransaction(
         id: 'exp_01',
@@ -109,7 +91,7 @@ class FinancialAndReviewService extends ChangeNotifier {
         amountBHD: 450.000,
         category: 'Coffee Beans',
         status: ExpenseStatus.paid,
-        date: DateTime(2026, 11, 20),
+        date: DateTime(2026, 12, 2),
         invoiceNumber: 'INV-2026-104',
       ),
       ExpenseTransaction(
@@ -119,7 +101,7 @@ class FinancialAndReviewService extends ChangeNotifier {
         amountBHD: 185.000,
         category: 'Dairy & Milk',
         status: ExpenseStatus.pending,
-        date: DateTime(2026, 11, 24),
+        date: DateTime(2026, 12, 6),
         invoiceNumber: 'INV-2026-112',
       ),
       ExpenseTransaction(
@@ -129,7 +111,7 @@ class FinancialAndReviewService extends ChangeNotifier {
         amountBHD: 120.000,
         category: 'Packaging',
         status: ExpenseStatus.overdue,
-        date: DateTime(2026, 11, 10),
+        date: DateTime(2026, 11, 22),
         invoiceNumber: 'INV-2026-098',
       ),
     ]);
@@ -243,12 +225,12 @@ class FinancialAndReviewService extends ChangeNotifier {
   // Expenses CRUD & Analytics
   // ---------------------------------------------------------------------------
 
-  double get totalExpensesBHD => _expenses.fold(0.0, (total, e) => total + e.amountBHD);
-
-  double get netProfitBHD => totalGrossRevenue - totalExpensesBHD;
-
   /// Computes 100% dynamic revenue, net profit, and 6-month chart data
   /// from actual Firestore bookings, passes, and expenses for a branch.
+  ///
+  /// [bookings] should carry their creation dates so revenue can be bucketed
+  /// into calendar months for the trend chart. Bookings seeded without a
+  /// reliable date fall back to the current month.
   static BranchFinancialStats computeBranchFinancials({
     required List<TableBooking> bookings,
     required List<CustomerPassSubscription> passes,
@@ -257,15 +239,18 @@ class FinancialAndReviewService extends ChangeNotifier {
     List<CafeOrder> orders = const [],
     double pricePerGuestBHD = 2.500,
   }) {
-    // 1. Revenue from active/confirmed/seated/completed bookings
-    double bookingsRev = 0.0;
+    final now = DateTime.now();
+    final monthBuckets = <int, double>{};
+
+    // 1. Revenue from active/confirmed/seated/completed bookings, bucketed by month
     for (final b in bookings) {
-      if (b.status != BookingStatus.cancelled) {
-        bookingsRev += b.guestCount * pricePerGuestBHD;
-      }
+      if (b.status == BookingStatus.cancelled) continue;
+      final amount = b.guestCount * pricePerGuestBHD;
+      final monthKey = DateTime(b.bookingDate.year, b.bookingDate.month).millisecondsSinceEpoch;
+      monthBuckets[monthKey] = (monthBuckets[monthKey] ?? 0) + amount;
     }
 
-    // 2. Revenue from active coffee pass subscriptions
+    // 2. Revenue from active coffee pass subscriptions (current month)
     double passesRev = 0.0;
     for (final p in passes) {
       final matchingOffering = offerings.where(
@@ -277,39 +262,65 @@ class FinancialAndReviewService extends ChangeNotifier {
         passesRev += p.totalCups * 2.000;
       }
     }
+    if (passesRev > 0) {
+      final monthKey = DateTime(now.year, now.month).millisecondsSinceEpoch;
+      monthBuckets[monthKey] = (monthBuckets[monthKey] ?? 0) + passesRev;
+    }
 
-    // 3. Walk-in / drink orders revenue synced from Firestore `orders` collection
-    final double walkInsRev = double.parse(
-      orders
-          .fold<double>(0.0, (total, order) => total + order.totalAmountBHD)
-          .toStringAsFixed(3),
-    );
+    // 3. Walk-in / drink orders revenue bucketed by order month
+    double walkInsRev = 0.0;
+    for (final order in orders) {
+      walkInsRev += order.totalAmountBHD;
+      final monthKey = DateTime(order.createdAt.year, order.createdAt.month).millisecondsSinceEpoch;
+      monthBuckets[monthKey] = (monthBuckets[monthKey] ?? 0) + order.totalAmountBHD;
+    }
+
+    // 4. Build the last 6 calendar months (oldest -> newest) for the chart
+    final List<MonthlyRevenuePoint> points = [];
+    for (int i = 5; i >= 0; i--) {
+      final month = DateTime(now.year, now.month - i);
+      final key = month.millisecondsSinceEpoch;
+      final label = const [
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      ][month.month - 1];
+      points.add(MonthlyRevenuePoint(
+        month: label,
+        revenueBHD: double.parse((monthBuckets[key] ?? 0.0).toStringAsFixed(3)),
+      ));
+    }
 
     final double gross = double.parse(
-      (bookingsRev + passesRev + walkInsRev).toStringAsFixed(3),
+      monthBuckets.values.fold<double>(0.0, (total, v) => total + v).toStringAsFixed(3),
     );
     final double expTotal = double.parse(
       expenses.fold<double>(0.0, (total, e) => total + e.amountBHD).toStringAsFixed(3),
     );
     final double net = double.parse((gross - expTotal).toStringAsFixed(3));
 
-    final List<MonthlyRevenuePoint> points = [
-      const MonthlyRevenuePoint(month: 'Jun', revenueBHD: 0.0),
-      const MonthlyRevenuePoint(month: 'Jul', revenueBHD: 0.0),
-      const MonthlyRevenuePoint(month: 'Aug', revenueBHD: 0.0),
-      const MonthlyRevenuePoint(month: 'Sep', revenueBHD: 0.0),
-      const MonthlyRevenuePoint(month: 'Oct', revenueBHD: 0.0),
-      MonthlyRevenuePoint(month: 'Nov', revenueBHD: gross),
-    ];
+    // Month-over-month growth label comparing the two latest buckets
+    final thisMonth = points.last.revenueBHD;
+    final prevMonth = points.length >= 2 ? points[points.length - 2].revenueBHD : 0.0;
+    String growthLabel;
+    if (gross <= 0) {
+      growthLabel = 'New Branch';
+    } else if (prevMonth <= 0) {
+      growthLabel = 'Live Revenue';
+    } else {
+      final change = ((thisMonth - prevMonth) / prevMonth) * 100;
+      growthLabel = '${change >= 0 ? '+' : ''}${change.toStringAsFixed(1)}% vs last month';
+    }
 
     return BranchFinancialStats(
-      passesRevenue: passesRev,
-      bookingsRevenue: bookingsRev,
-      walkInsRevenue: walkInsRev,
+      passesRevenue: double.parse(passesRev.toStringAsFixed(3)),
+      bookingsRevenue: double.parse(
+        (gross - passesRev - walkInsRev).toStringAsFixed(3),
+      ),
+      walkInsRevenue: double.parse(walkInsRev.toStringAsFixed(3)),
       totalGrossRevenue: gross,
       totalExpenses: expTotal,
       netProfit: net,
-      growthLabel: gross > 0 ? 'Live Revenue' : 'New Branch',
+      growthLabel: growthLabel,
       monthlyPoints: points,
     );
   }

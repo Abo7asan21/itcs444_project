@@ -26,7 +26,17 @@ class FinancialAnalyticsScreen extends StatefulWidget {
 class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
   final FinancialAndReviewService _service = FinancialAndReviewService();
   String _selectedStatusFilter = 'All';
-  int _selectedBarIndex = 5; // Default to Nov (latest month)
+  int _selectedBarIndex = 5; // Default to the latest month
+
+  /// Short month label for the current calendar month (e.g. 'DEC 2026').
+  String get _currentMonthLabel {
+    final now = DateTime.now();
+    const months = [
+      'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
+      'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+    ];
+    return '${months[now.month - 1]} ${now.year}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -201,7 +211,9 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppTheme.darkMocha
+                          : Colors.white,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppTheme.warmBorder),
                     ),
@@ -269,7 +281,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
             children: [
               Expanded(
                 child: Text(
-                  '${widget.cafeName.toUpperCase()} • NOV 2026',
+                  '${widget.cafeName.toUpperCase()} • $_currentMonthLabel',
                   style: const TextStyle(
                     color: AppTheme.primaryCaramel,
                     fontSize: 10,
@@ -346,7 +358,9 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppTheme.darkMocha
+            : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppTheme.warmBorder),
       ),
@@ -694,7 +708,7 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
                         category: selectedCategory,
                         status: selectedStatus,
                         date: DateTime.now(),
-                        invoiceNumber: 'INV-2026-${115 + _service.allExpenses.length}',
+                        invoiceNumber: 'INV-${DateTime.now().year}-${100 + _service.allExpenses.where((e) => e.cafeId == widget.cafeId).length + 1}',
                       );
                       _service.addExpense(newExpense);
                       Navigator.pop(ctx);
@@ -714,6 +728,9 @@ class _FinancialAnalyticsScreenState extends State<FinancialAnalyticsScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      titleController.dispose();
+      amountController.dispose();
+    });
   }
 }

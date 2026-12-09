@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'core/theme/app_theme.dart';
 import 'firebase_options.dart';
@@ -12,11 +13,18 @@ import 'services/theme_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: true);
-  await FirestoreSeeder().seedIfEmpty();
+  // Initialize Firebase where a config exists; unsupported desktop targets
+  // (linux/windows) throw UnsupportedError and fall back to local data.
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    FirebaseFirestore.instance.settings =
+        const Settings(persistenceEnabled: true);
+    await FirestoreSeeder().seedIfEmpty();
+  } catch (e) {
+    debugPrint('Firebase unavailable, running with local data: $e');
+  }
   await AuthService().restoreSession();
   runApp(const RoastRadarApp());
 }

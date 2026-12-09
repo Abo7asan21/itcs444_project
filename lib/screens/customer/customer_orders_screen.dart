@@ -84,7 +84,9 @@ class CustomerOrdersScreen extends StatelessWidget {
     final isOnline = order.paymentMethod.toLowerCase().contains('online');
     final payColor = isOnline ? AppTheme.successGreen : const Color(0xFFF57C00);
     const steps = ['Received', 'Preparing', 'Ready', 'Completed'];
-    final currentStep = steps.indexOf(order.status).clamp(0, steps.length - 1);
+    // Unknown statuses (e.g. 'Cancelled') must not light up the progress bar.
+    final rawStep = steps.indexOf(order.status);
+    final currentStep = rawStep < 0 ? -1 : rawStep.clamp(0, steps.length - 1);
 
     return Card(
       elevation: 1.5,
@@ -145,7 +147,7 @@ class CustomerOrdersScreen extends StatelessWidget {
             // Live 4-Step Preparation Progress Bar
             Row(
               children: List.generate(steps.length, (i) {
-                final reached = i <= currentStep;
+                final reached = currentStep >= 0 && i <= currentStep;
                 return Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(right: i < steps.length - 1 ? 6 : 0),

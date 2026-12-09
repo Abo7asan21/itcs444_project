@@ -254,7 +254,13 @@ class _OwnerOverviewViewState extends State<OwnerOverviewView> {
                       initialData: OrderService().getLocalOrdersForCafe(cafeId),
                       builder: (context, ordersSnap) {
                         final allBookings = bookingsSnap.data ?? const <TableBooking>[];
-                        final activeBookingsCount = allBookings
+                        // "Today's" KPI: only count reservations scheduled for today.
+                        final now = DateTime.now();
+                        final todaysBookings = allBookings.where((b) =>
+                            b.bookingDate.year == now.year &&
+                            b.bookingDate.month == now.month &&
+                            b.bookingDate.day == now.day).toList();
+                        final activeBookingsCount = todaysBookings
                             .where((b) => b.status == BookingStatus.confirmed || b.status == BookingStatus.seated)
                             .length;
                         final allPasses = passesSnap.data ?? const <CustomerPassSubscription>[];

@@ -295,12 +295,61 @@ class _ItemDetailsScreenState extends State<ItemDetailsScreen> {
             icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
             label: Text('Add to Cart • ${_totalPrice.toStringAsFixed(3)} BHD'),
             onPressed: () {
-              _orderService.addToCart(
-                cafe: widget.cafe,
-                item: widget.item,
-                size: _selectedSize,
-                quantity: _quantity,
-              );
+              final switchingCafe = _orderService.cartCafeId != null &&
+                  _orderService.cartCafeId != widget.cafe.id &&
+                  _orderService.cartItems.isNotEmpty;
+              void doAdd() {
+                _orderService.addToCart(
+                  cafe: widget.cafe,
+                  item: widget.item,
+                  size: _selectedSize,
+                  quantity: _quantity,
+                );
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Added $_quantity × ${item.name} ($_selectedSize) to cart!'),
+                    backgroundColor: AppTheme.successGreen,
+                    behavior: SnackBarBehavior.floating,
+                    action: SnackBarAction(
+                      label: 'View Cart',
+                      textColor: Colors.white,
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const CartScreen()),
+                        );
+                      },
+                    ),
+                  ),
+                );
+              }
+              if (switchingCafe) {
+                showDialog(
+                  context: context,
+                  builder: (dialogCtx) => AlertDialog(
+                    title: const Text('Start a New Cart?'),
+                    content: Text(
+                      'Your cart has items from ${_orderService.cartCafeName}. '
+                      'Adding ${item.name} will clear it — orders are per cafe.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogCtx),
+                        child: const Text('Keep Old Cart'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () {
+                          Navigator.pop(dialogCtx);
+                          doAdd();
+                        },
+                        child: const Text('New Cart'),
+                      ),
+                    ],
+                  ),
+                );
+                return;
+              }
+              doAdd();
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text('Added $_quantity × ${item.name} ($_selectedSize) to cart!'),

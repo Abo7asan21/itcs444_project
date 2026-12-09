@@ -104,9 +104,17 @@ class _BranchManagementScreenState extends State<BranchManagementScreen> {
       liveCafe,
     ) {
       if (!mounted || liveCafe == null) return;
+      // Only refresh the text fields when the user is not mid-edit:
+      // a remote update arriving while the owner is typing would clobber
+      // their unsaved changes.
+      final editing = _nameController.text.isNotEmpty ||
+          _addressController.text != _currentCafe.address ||
+          _hoursController.text != _currentCafe.openingHours;
       setState(() {
         _currentCafe = liveCafe;
-        _applyCafeToControllers(liveCafe);
+        if (!editing) {
+          _applyCafeToControllers(liveCafe);
+        }
       });
     });
   }

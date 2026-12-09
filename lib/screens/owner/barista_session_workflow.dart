@@ -166,7 +166,9 @@ class _BaristaSessionWorkflowViewState extends State<BaristaSessionWorkflowView>
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppTheme.darkMocha
+                      : Colors.white,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppTheme.warmBorder),
                 ),

@@ -431,7 +431,13 @@ class _CoffeePassCrudScreenState extends State<CoffeePassCrudScreen> {
           ],
         );
       },
-    );
+    ).whenComplete(() {
+      titleController.dispose();
+      cupsController.dispose();
+      priceController.dispose();
+      validityController.dispose();
+      descController.dispose();
+    });
   }
 
   void _confirmDelete(BuildContext context, CoffeePassOffering offering) {

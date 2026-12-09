@@ -53,7 +53,6 @@ class _OwnerMainShellState extends State<OwnerMainShell> {
       OwnerPassesBookingsScreen(cafeId: cafeId, cafeName: cafeName),
       OwnerOrdersScreen(cafeId: cafeId, cafeName: cafeName),
     ];
-
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -134,7 +133,12 @@ class _OwnerMainShellState extends State<OwnerMainShell> {
           ),
         ],
       ),
-      body: pages[_currentIndex],
+      // IndexedStack keeps each tab's state (form edits, scroll position)
+      // alive while switching between them.
+      body: IndexedStack(
+        index: _currentIndex,
+        children: pages,
+      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         selectedItemColor: AppTheme.primaryCaramel,

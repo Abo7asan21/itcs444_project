@@ -97,13 +97,29 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
     super.dispose();
   }
 
+  /// Strips a duplicate "Roast" suffix (e.g. 'Light Roast' -> 'Light').
+  String _roastLabel(String roast) {
+    return roast.toLowerCase().endsWith('roast')
+        ? roast.substring(0, roast.length - 5).trim()
+        : roast;
+  }
+
   void _saveProfile() {
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
     final currentUser = AuthService().currentUser;
-    if (currentUser == null) return;
+    if (currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sign in to save profile changes.'),
+          backgroundColor: AppTheme.alertRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     // Extract bare roast word (e.g. "Light" from "Light Roast")
     final bareRoast = _preferredRoast.split(' ').first;
@@ -411,7 +427,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${user?.preferredBrew ?? _preferredBrew} • ${user?.preferredRoast ?? _preferredRoast} Roast',
+                  '${user?.preferredBrew ?? _preferredBrew} • ${_roastLabel(user?.preferredRoast ?? _preferredRoast)} Roast',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.85),
                     fontSize: 12,
@@ -984,16 +1000,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                     ),
                     icon: const Icon(Icons.close_rounded, size: 14),
                     label: const Text('Cancel', style: TextStyle(fontSize: 11)),
-                    onPressed: () {
-                      bookingService.cancelBooking(booking.id);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Reservation cancelled successfully.'),
-                          backgroundColor: AppTheme.alertRed,
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    },
+                    onPressed: () => _confirmCancelBooking(context, bookingService, booking),
                   ),
                 ],
               ),
@@ -1001,6 +1008,47 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Asks for confirmation before cancelling a table reservation.
+  void _confirmCancelBooking(
+    BuildContext context,
+    BookingService bookingService,
+    TableBooking booking,
+  ) {
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text('Cancel Reservation?'),
+          content: Text(
+            'Cancel your table at ${booking.cafeName} on ${booking.formattedDate} at ${booking.timeSlot}?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Keep'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.alertRed),
+              onPressed: () {
+                bookingService.cancelBooking(booking.id);
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Reservation cancelled successfully.'),
+                    backgroundColor: AppTheme.alertRed,
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
+              child: const Text('Cancel Reservation', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        );
+      },
     );
   }
 }

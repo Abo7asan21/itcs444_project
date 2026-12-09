@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/mock_coffee_data.dart';
 import '../../models/booking_and_pass_models.dart';
+import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
 import '../../services/booking_service.dart';
 import '../../services/pass_lifecycle_service.dart';
@@ -362,8 +364,11 @@ class _CustomerPassesScreenState extends State<CustomerPassesScreen> with Single
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   icon: const Icon(Icons.coffee_rounded, size: 16),
-                  label: const Text('Redeem a Cup', style: TextStyle(fontSize: 12)),
-                  onPressed: pass.remainingCups > 0
+                  label: Text(
+                    pass.isActive ? 'Redeem a Cup' : 'Pass Expired',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  onPressed: pass.isActive
                       ? () => _showRedemptionDialog(context, pass)
                       : null,
                 ),
@@ -626,8 +631,19 @@ class _CustomerPassesScreenState extends State<CustomerPassesScreen> with Single
                     final code = _passService.requestCupRedemption(
                       subscription: pass,
                       drinkChoice: selectedDrink,
+                      customerPhone: AuthService().currentUser?.phone ?? '',
                     );
                     Navigator.pop(ctx);
+                    if (code == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('This pass is expired or fully redeemed.'),
+                          backgroundColor: AppTheme.alertRed,
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                      return;
+                    }
                     showAnimatedSuccessDialog(
                       context,
                       title: 'Cup Request Sent!',
@@ -652,7 +668,7 @@ class _CustomerPassesScreenState extends State<CustomerPassesScreen> with Single
     BuildContext context,
     ThemeData theme,
     List<CoffeePassOffering> offerings,
-    dynamic user,
+    UserProfile? user,
   ) {
     if (offerings.isEmpty) {
       return const Center(
@@ -715,7 +731,7 @@ class _CustomerPassesScreenState extends State<CustomerPassesScreen> with Single
     );
   }
 
-  Widget _buildBundleCard(BuildContext context, CoffeePassOffering offering, dynamic user) {
+  Widget _buildBundleCard(BuildContext context, CoffeePassOffering offering, UserProfile? user) {
     return Card(
       elevation: 1,
       shape: RoundedRectangleBorder(
@@ -782,17 +798,17 @@ class _CustomerPassesScreenState extends State<CustomerPassesScreen> with Single
                 icon: const Icon(Icons.shopping_bag_outlined, size: 16),
                 label: const Text('Subscribe & Activate Pass'),
                 onPressed: () {
-                  final customerName = user?.name ?? 'Salem Al-Haddad';
-                  final customerEmail = user?.email ?? 'salem@roastradar.bh';
+                  final customerName = user?.name ?? 'Guest Explorer';
+                  final customerEmail = user?.email ?? 'guest@roastradar.bh';
+                  final cafeName = MockCoffeeData.getCafeById(offering.cafeId)?.name ??
+                      offering.cafeId;
 
                   _passService.purchasePass(
-                    customerId: user?.id ?? 'user_customer_01',
+                    customerId: user?.id ?? 'guest_user',
                     customerName: customerName,
                     customerEmail: customerEmail,
                     cafeId: offering.cafeId,
-                    cafeName: offering.cafeId == 'cafe_seef_01'
-                        ? 'Roast Craft Coffee Roasters'
-                        : 'The Dot Specialty Lab',
+                    cafeName: cafeName,
                     passTitle: offering.passTitle,
                     totalCups: offering.totalCups,
                     validityDays: offering.validityDays,

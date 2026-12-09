@@ -22,6 +22,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
 
   // Role selection state
   UserRole _selectedRole = UserRole.customer;
@@ -58,6 +59,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     _cafeNameController.dispose();
     super.dispose();
   }
@@ -91,12 +93,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       managedCafeId: branchId,
     );
 
-    final success = await AuthService().register(
-      profile,
-      _passwordController.text,
-    );
-
-    if (success && _selectedRole == UserRole.cafeOwner && branchId != null) {
+    // For cafe owners, create the branch document FIRST so the profile never
+    // ends up pointing at a cafe that failed to save.
+    if (_selectedRole == UserRole.cafeOwner && branchId != null) {
       final newBranch = CafeBranch(
         id: branchId,
         name: _cafeNameController.text.trim(),
@@ -112,7 +111,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         noiseLevel: 'Moderate',
         hasOutdoorSeating: true,
         hasParking: true,
-        rating: 4.8,
+        // New branches start unrated; the rating updates as reviews arrive.
+        rating: 0.0,
         imageUrls: const [
           'https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=800',
         ],
@@ -122,16 +122,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
         await CafeRepository().createCafe(newBranch);
       } catch (e) {
         if (mounted) {
+          setState(() => _isLoading = false);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Account created, but failed to save cafe branch: $e'),
+              content: Text('Could not create the cafe branch: $e'),
               backgroundColor: AppTheme.alertRed,
               behavior: SnackBarBehavior.floating,
             ),
           );
         }
+        return;
       }
     }
+
+    final success = await AuthService().register(
+      profile,
+      _passwordController.text,
+    );
 
     if (!mounted) return;
     setState(() => _isLoading = false);
@@ -149,6 +156,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       // Pop register screen so main auth listener routes user to their dashboard
       Navigator.of(context).pop();
     } else {
+      // Registration failed: clean up the branch document created above so
+      // Firestore does not keep an orphaned cafe.
+      if (_selectedRole == UserRole.cafeOwner && branchId != null) {
+        try {
+          await CafeRepository().deleteCafe(branchId);
+        } catch (_) {}
+      }
       final errorMsg = AuthService().lastErrorMessage ??
           'Email is already registered. Please sign in or use another email.';
       ScaffoldMessenger.of(context).showSnackBar(
@@ -300,7 +314,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             if (value == null || value.trim().isEmpty) {
                               return 'Email is required';
                             }
-                            final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+');
+                            final regex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
                             if (!regex.hasMatch(value.trim())) {
                               return 'Enter a valid email address';
                             }
@@ -359,6 +373,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             }
                             if (value.length < 6) {
                               return 'Password must be at least 6 characters';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 14),
+
+                        // Common Field: Confirm Password
+                        TextFormField(
+                          controller: _confirmPasswordController,
+                          obscureText: _obscurePassword,
+                          decoration: InputDecoration(
+                            labelText: 'Confirm Password',
+                            prefixIcon: const Icon(Icons.lock_reset_outlined, color: AppTheme.primaryCaramel),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                                color: AppTheme.textMuted,
+                              ),
+                              onPressed: () {
+                                setState(() {
+                                  _obscurePassword = !_obscurePassword;
+                                });
+                              },
+                            ),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Please confirm your password';
+                            }
+                            if (value != _passwordController.text) {
+                              return 'Passwords do not match';
                             }
                             return null;
                           },

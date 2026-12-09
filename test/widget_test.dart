@@ -832,10 +832,13 @@ void main() {
     expect(find.text('Live Revenue'), findsOneWidget);
     expect(find.text('Total Gross Revenue'), findsOneWidget);
 
-    // Verify 6-month chart labels
+    // Verify 6-month chart labels (window rolls with the current date)
+    const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    final oldest = DateTime.now().month - 5;
+    final newest = DateTime.now().month;
     expect(find.text('6-Month Revenue Trend'), findsOneWidget);
-    expect(find.text('Jun'), findsOneWidget);
-    expect(find.text('Nov'), findsOneWidget);
+    expect(find.text(monthNames[((oldest - 1) % 12 + 12) % 12]), findsOneWidget);
+    expect(find.text(monthNames[((newest - 1) % 12 + 12) % 12]), findsOneWidget);
 
     // Verify pre-seeded expenses
     expect(find.text('Specialty Green Beans (Ethiopia Guji & Colombia Huila)'), findsOneWidget);

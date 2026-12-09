@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/booking_and_pass_models.dart';
 import '../../services/booking_service.dart';
+import '../../services/pass_lifecycle_service.dart';
 import '../customer/table_booking_screen.dart';
 import 'barista_session_workflow.dart';
 import 'coffee_pass_crud_screen.dart';
@@ -23,6 +24,7 @@ class OwnerPassesBookingsScreen extends StatefulWidget {
 
 class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
   final BookingService _bookingService = BookingService();
+  final PassLifecycleService _passLifecycleService = PassLifecycleService();
   String _selectedStatusFilter = 'All'; // 'All', 'Confirmed', 'Seated', 'Cancelled'
 
   @override
@@ -50,8 +52,15 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
                     final blockedSlots = blockedSnap.data ?? const <BlockedSlot>[];
                     final passOfferings = offeringsSnap.data ?? const <CoffeePassOffering>[];
 
-        // Filter bookings
-        final filteredBookings = allBookings.where((b) {
+        // Filter bookings: "Today's" list shows only reservations for today.
+        final today = DateTime.now();
+        final isToday = (TableBooking b) =>
+            b.bookingDate.year == today.year &&
+            b.bookingDate.month == today.month &&
+            b.bookingDate.day == today.day;
+
+        final todaysBookings = allBookings.where(isToday).toList();
+        final filteredBookings = todaysBookings.where((b) {
           if (_selectedStatusFilter == 'All') return true;
           if (_selectedStatusFilter == 'Confirmed') return b.status == BookingStatus.confirmed;
           if (_selectedStatusFilter == 'Seated') return b.status == BookingStatus.seated;
@@ -59,8 +68,12 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
           return true;
         }).toList();
 
-        final confirmedCount = allBookings.where((b) => b.status == BookingStatus.confirmed).length;
-        final seatedCount = allBookings.where((b) => b.status == BookingStatus.seated).length;
+        final confirmedCount = allBookings
+            .where((b) => isToday(b) && b.status == BookingStatus.confirmed)
+            .length;
+        final seatedCount = allBookings
+            .where((b) => isToday(b) && b.status == BookingStatus.seated)
+            .length;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 80),
@@ -212,7 +225,9 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppTheme.darkMocha
+                        : Colors.white,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppTheme.warmBorder),
                   ),
@@ -270,7 +285,9 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppTheme.darkMocha
+                        : Colors.white,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppTheme.warmBorder),
                   ),
@@ -511,7 +528,24 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
                     icon: const Icon(Icons.check_circle_outline, size: 14),
                     label: const Text('Complete Session', style: TextStyle(fontSize: 11)),
                     onPressed: () {
-                      _bookingService.updateBookingStatus(booking.id, BookingStatus.completed);
+                      // Route through the barista workflow so the completed-session
+                      // counter increments and the linked booking status syncs.
+                      final matching = _passLifecycleService.allSessions
+                          .where((s) => s.bookingId == booking.id)
+                          .toList();
+                      final session = matching.isNotEmpty ? matching.first : null;
+                      final completed = session == null ||
+                          _passLifecycleService.advanceSessionStatus(
+                            session.id,
+                            BaristaWorkStatus.completed,
+                            bookingIdOverride: booking.id,
+                            detailsOverride:
+                                '${booking.seatingZone} • ${booking.guestCount} Guests • ${booking.timeSlot}',
+                          );
+                      if (!completed && session != null) {
+                        // Session already completed; just sync the booking status.
+                        _bookingService.updateBookingStatus(booking.id, BookingStatus.completed);
+                      }
                     },
                   ),
                 ] else if (booking.status == BookingStatus.cancelled) ...[
@@ -531,7 +565,9 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppTheme.darkMocha
+            : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppTheme.warmBorder),
       ),
@@ -715,13 +751,23 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
                     final reason = reasonController.text.trim().isEmpty
                         ? 'Cafe Maintenance'
                         : reasonController.text.trim();
-                    _bookingService.blockSlot(
+                    Navigator.pop(ctx);
+                    final error = _bookingService.blockSlot(
                       widget.cafeId,
                       selectedDate,
                       selectedSlot,
                       reason,
                     );
-                    Navigator.pop(ctx);
+                    if (error != null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(error),
+                          backgroundColor: AppTheme.alertRed,
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                      return;
+                    }
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Slot blocked on ${selectedDate.day}/${selectedDate.month} at $selectedSlot'),
@@ -737,7 +783,7 @@ class _OwnerPassesBookingsScreenState extends State<OwnerPassesBookingsScreen> {
           },
         );
       },
-    );
+    ).whenComplete(reasonController.dispose);
   }
 
   void _confirmCancelBooking(BuildContext context, TableBooking booking) {

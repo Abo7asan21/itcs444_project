@@ -9,10 +9,11 @@ import '../../widgets/animated_success_dialog.dart';
 /// Opens an interactive modal bottom sheet allowing customers to rate all 4
 /// specialty cafe attributes, attach photos, and submit a review.
 void showWriteReviewModal(BuildContext context, CafeBranch cafe) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: isDark ? AppTheme.darkMocha : Colors.white,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
@@ -37,9 +38,8 @@ class _WriteReviewModalContentState extends State<_WriteReviewModalContent> {
   double _wifiReliability = 5.0;
   double _studyVibe = 4.0;
   double _valueForMoney = 4.0;
-  final Set<String> _selectedPhotos = {
-    FinancialAndReviewService.reviewPhotoPresets.first['url']!,
-  };
+  // Photos are opt-in: nothing is attached until the user explicitly taps one.
+  final Set<String> _selectedPhotos = <String>{};
 
   @override
   void dispose() {
@@ -149,6 +149,7 @@ class _WriteReviewModalContentState extends State<_WriteReviewModalContent> {
               TextField(
                 controller: _commentController,
                 maxLines: 3,
+                onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
                   labelText: 'Share your experience',
                   hintText: 'How was the pour-over, seating outlets, and study atmosphere?',
@@ -226,7 +227,7 @@ class _WriteReviewModalContentState extends State<_WriteReviewModalContent> {
               ElevatedButton.icon(
                 icon: const Icon(Icons.rate_review_rounded, size: 18),
                 label: const Text('Submit Review'),
-                onPressed: _submitReview,
+                onPressed: _commentController.text.trim().isEmpty ? null : _submitReview,
               ),
             ],
           ),
@@ -275,16 +276,25 @@ class _WriteReviewModalContentState extends State<_WriteReviewModalContent> {
 
   void _submitReview() {
     final user = AuthService().currentUser;
-    final commentText = _commentController.text.trim().isEmpty
-        ? 'Great specialty coffee and reliable workspace in Bahrain!'
-        : _commentController.text.trim();
+    final commentText = _commentController.text.trim();
+    if (commentText.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please write a short comment before submitting.'),
+          backgroundColor: AppTheme.alertRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     final newReview = CafeReview(
       id: 'rev_${DateTime.now().millisecondsSinceEpoch}',
       cafeId: widget.cafe.id,
-      customerName: user?.name ?? 'Salem Al-Haddad',
-      customerAvatar: user?.profileImageUrl ??
-          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+      customerName: user?.name ?? 'Anonymous Explorer',
+      customerAvatar: user?.profileImageUrl.isNotEmpty == true
+          ? user!.profileImageUrl
+          : '',
       date: DateTime.now(),
       overallRating: double.parse(_computedOverall.toStringAsFixed(1)),
       coffeeQualityRating: _coffeeQuality,
@@ -296,10 +306,11 @@ class _WriteReviewModalContentState extends State<_WriteReviewModalContent> {
     );
 
     FinancialAndReviewService().addReview(newReview);
+    final rootContext = context;
     Navigator.pop(context);
 
     showAnimatedSuccessDialog(
-      context,
+      rootContext,
       title: 'Review Published!',
       message: 'Thanks for sharing your experience at ${widget.cafe.name}. Ratings updated!',
       autoDismiss: true,

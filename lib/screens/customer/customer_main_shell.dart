@@ -159,7 +159,12 @@ class _CustomerMainShellState extends State<CustomerMainShell> {
           ),
         ],
       ),
-      body: pages[_currentIndex],
+      // IndexedStack keeps each tab's state (compare selection, profile edits)
+      // alive while switching between them.
+      body: IndexedStack(
+        index: _currentIndex,
+        children: pages,
+      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         selectedItemColor: AppTheme.primaryCaramel,

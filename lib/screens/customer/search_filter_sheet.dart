@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/mock_coffee_data.dart';
 import '../../services/comparison_service.dart';
 
 /// Modal bottom sheet allowing multi-parameter filtering of Bahrain specialty cafes.
@@ -26,7 +27,15 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
   late bool _ultraFastWifiOnly;
   late bool _quietOnly;
 
-  final List<String> _neighborhoods = ['All', 'Seef', 'Adliya', 'Saar', 'Zallaq'];
+  /// Neighborhoods are derived from the live cafe catalog so new branches
+  /// appear automatically (plus 'All' as the default).
+  late final List<String> _neighborhoods = [
+    'All',
+    ...MockCoffeeData.mockCafes
+        .map((c) => c.neighborhood)
+        .toSet()
+        .toList()..sort(),
+  ];
 
   @override
   void initState() {
@@ -52,13 +61,6 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
   }
 
   void _reset() {
-    setState(() {
-      _neighborhood = 'All';
-      _maxPrice = 4.000;
-      _mustHavePowerOutlets = false;
-      _ultraFastWifiOnly = false;
-      _quietOnly = false;
-    });
     ComparisonService().resetFilterCriteria();
     Navigator.of(context).pop();
   }
@@ -69,7 +71,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Material(
-      color: Colors.white,
+      color: isDark ? AppTheme.darkMocha : Colors.white,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       clipBehavior: Clip.antiAlias,
       child: Padding(

@@ -141,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 if (value == null || value.trim().isEmpty) {
                                   return 'Email is required';
                                 }
-                                final regex = RegExp(r'^[^@]+@[^@]+\.[^@]+');
+                                final regex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
                                 if (!regex.hasMatch(value.trim())) {
                                   return 'Enter a valid email address';
                                 }

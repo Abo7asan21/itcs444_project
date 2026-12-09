@@ -298,6 +298,7 @@ class PassLifecycleService extends ChangeNotifier {
   final List<CustomerPassSubscription> _subscriptions = [];
   final List<BaristaServiceSession> _sessions = [];
   final Map<String, int> _dailyCompletedCounters = {};
+  String _dailyCounterDate = '';
 
   List<CustomerPassSubscription> get allSubscriptions => List.unmodifiable(_subscriptions);
   List<BaristaServiceSession> get allSessions => List.unmodifiable(_sessions);
@@ -334,7 +335,7 @@ class PassLifecycleService extends ChangeNotifier {
         passTitle: 'Specialty V60 Explorer Pass',
         totalCups: 10,
         remainingCups: 8,
-        expiryDate: DateTime(2026, 12, 15),
+        expiryDate: DateTime(2027, 1, 31),
         redemptionCode: 'RR-4921',
         redemptionHistory: const [
           'Redeemed 1 cup (Ethiopian Guji) on Nov 18',
@@ -355,7 +356,7 @@ class PassLifecycleService extends ChangeNotifier {
         passTitle: 'Unlimited Morning Espresso Pass',
         totalCups: 30,
         remainingCups: 19,
-        expiryDate: DateTime(2026, 11, 30),
+        expiryDate: DateTime(2027, 2, 15),
         redemptionCode: 'RR-3382',
         redemptionHistory: const [
           'Redeemed Double Espresso on Nov 19',
@@ -375,7 +376,7 @@ class PassLifecycleService extends ChangeNotifier {
         passTitle: 'Spanish Latte Connoisseur Card',
         totalCups: 5,
         remainingCups: 3,
-        expiryDate: DateTime(2026, 12, 5),
+        expiryDate: DateTime(2027, 1, 5),
         redemptionCode: 'RR-8819',
       ),
     );
@@ -421,6 +422,8 @@ class PassLifecycleService extends ChangeNotifier {
       ),
     ]);
 
+    final seedNow = DateTime.now();
+    _dailyCounterDate = '${seedNow.year}-${seedNow.month}-${seedNow.day}';
     _dailyCompletedCounters['cafe_seef_01'] = 14;
     _dailyCompletedCounters['cafe_adliya_02'] = 9;
   }
@@ -496,10 +499,19 @@ class PassLifecycleService extends ChangeNotifier {
     }
   }
 
-  String requestCupRedemption({
+  /// Requests a cup redemption: validates the pass is active (cups remaining
+  /// and not expired), rotates the redemption code, and enqueues a barista
+  /// session. [customerPhone] is carried from the logged-in customer for the
+  /// barista workflow card. Returns the new code, or `null` when the pass
+  /// cannot be redeemed.
+  String? requestCupRedemption({
     required CustomerPassSubscription subscription,
     required String drinkChoice,
+    String customerPhone = '',
   }) {
+    if (!subscription.isActive) {
+      return null;
+    }
     final code = 'RR-${1000 + Random().nextInt(9000)}';
     final index = _subscriptions.indexWhere((s) => s.id == subscription.id);
     if (index != -1) {
@@ -512,7 +524,7 @@ class PassLifecycleService extends ChangeNotifier {
       cafeId: subscription.cafeId,
       cafeName: subscription.cafeName,
       customerName: subscription.customerName,
-      customerPhone: '39123456',
+      customerPhone: customerPhone,
       passSubscriptionId: subscription.id,
       serviceType: 'Pass Cup Redemption',
       details: drinkChoice.isNotEmpty ? drinkChoice : '${subscription.passTitle} (Cup Request)',
@@ -628,6 +640,13 @@ class PassLifecycleService extends ChangeNotifier {
   }
 
   int getCompletedSessionsCountForCafe(String cafeId) {
+    // Reset the "served today" counter when the calendar day changes.
+    final today = DateTime.now();
+    final todayKey = '${today.year}-${today.month}-${today.day}';
+    if (_dailyCounterDate != todayKey) {
+      _dailyCompletedCounters.clear();
+      _dailyCounterDate = todayKey;
+    }
     return _dailyCompletedCounters[cafeId] ?? 0;
   }
 
@@ -640,6 +659,11 @@ class PassLifecycleService extends ChangeNotifier {
     String? detailsOverride,
   }) {
     final index = _sessions.indexWhere((s) => s.id == sessionId);
+    final currentSession = index != -1 ? _sessions[index] : null;
+    // Guard: an already-completed session must not be advanced again
+    // (would double-count the daily counter and deduct two cups).
+    if (currentSession != null && currentSession.isCompleted) return false;
+
     final isNowCompleted = newStatus == BaristaWorkStatus.completed;
     final now = DateTime.now();
 
@@ -647,20 +671,19 @@ class PassLifecycleService extends ChangeNotifier {
     String? bookingId = bookingIdOverride;
     String details = detailsOverride ?? 'Specialty Coffee Order';
 
-    if (index != -1) {
-      final current = _sessions[index];
-      passId ??= current.passSubscriptionId;
-      bookingId ??= current.bookingId;
-      details = current.details;
+    if (currentSession != null) {
+      passId ??= currentSession.passSubscriptionId;
+      bookingId ??= currentSession.bookingId;
+      details = currentSession.details;
 
-      _sessions[index] = current.copyWith(
+      _sessions[index] = currentSession.copyWith(
         status: newStatus,
-        proofPhotoUrl: proofPhotoUrl ?? current.proofPhotoUrl,
-        completedAt: isNowCompleted ? now : current.completedAt,
+        proofPhotoUrl: proofPhotoUrl ?? currentSession.proofPhotoUrl,
+        completedAt: isNowCompleted ? now : currentSession.completedAt,
       );
 
       if (isNowCompleted) {
-        _dailyCompletedCounters[current.cafeId] = (_dailyCompletedCounters[current.cafeId] ?? 0) + 1;
+        _dailyCompletedCounters[currentSession.cafeId] = (_dailyCompletedCounters[currentSession.cafeId] ?? 0) + 1;
       }
     }
 

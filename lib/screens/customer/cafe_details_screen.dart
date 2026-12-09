@@ -211,7 +211,7 @@ class _CafeDetailsScreenState extends State<CafeDetailsScreen> {
                     )
                   else
                     for (final item in filteredMenu) ...[
-                      _buildMenuItemCard(context, item, isDark),
+                      _buildMenuItemCard(context, cafe, item, isDark),
                       const SizedBox(height: 12),
                     ],
                 ],
@@ -312,9 +312,17 @@ class _CafeDetailsScreenState extends State<CafeDetailsScreen> {
                         icon: Icons.share_rounded,
                         tooltip: 'Share Cafe',
                         onPressed: () {
+                          Clipboard.setData(
+                            ClipboardData(
+                              text:
+                                  'Check out ${cafe.name} in ${cafe.neighborhood} on RoastRadar Bahrain! '
+                                  'Wi-Fi: ${cafe.wifiSpeedTier} • Spanish Latte: ${cafe.formattedSpanishLatte} '
+                                  '• Rating: ${cafe.rating.toStringAsFixed(1)}/5',
+                            ),
+                          );
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Shared "${cafe.name}" (${cafe.neighborhood}) link!'),
+                              content: Text('Copied "${cafe.name}" details to clipboard!'),
                               duration: const Duration(seconds: 1),
                               behavior: SnackBarBehavior.floating,
                             ),
@@ -583,7 +591,7 @@ class _CafeDetailsScreenState extends State<CafeDetailsScreen> {
     );
   }
 
-  Widget _buildMenuItemCard(BuildContext context, CafeMenuItem item, bool isDark) {
+  Widget _buildMenuItemCard(BuildContext context, CafeBranch cafe, CafeMenuItem item, bool isDark) {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -591,7 +599,8 @@ class _CafeDetailsScreenState extends State<CafeDetailsScreen> {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => ItemDetailsScreen(cafe: widget.cafe, item: item),
+              // Use the live-streamed cafe so add-to-cart binds the current id/name.
+              builder: (_) => ItemDetailsScreen(cafe: cafe, item: item),
             ),
           );
         },
