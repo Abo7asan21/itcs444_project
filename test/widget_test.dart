@@ -1407,4 +1407,62 @@ void main() {
     expect(find.text('Walk-ins'), findsOneWidget);
     expect(find.text('2.640 BHD'), findsAtLeastNWidgets(2));
   });
+
+  testWidgets('Role Switcher Visibility: visible for demo accounts, hidden for real users', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    // 1. Demo Customer (Salem) sees role switcher and can toggle to Demo Owner (Noor)
+    await tester.pumpWidget(const RoastRadarApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Quick Login as Customer (Salem)'));
+    await tester.pumpAndSettle();
+
+    expect(AuthService().isDemoAccount, isTrue);
+    expect(find.byIcon(Icons.swap_horiz_rounded), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.swap_horiz_rounded));
+    await tester.pumpAndSettle();
+    expect(AuthService().isDemoAccount, isTrue);
+    expect(find.byIcon(Icons.swap_horiz_rounded), findsOneWidget);
+
+    // 2. Real registered customer does NOT see role switcher
+    await AuthService().register(
+      const UserProfile(
+        id: 'real_cust_01',
+        name: 'Real Customer',
+        email: 'real@coffee.bh',
+        phone: '39000001',
+        role: UserRole.customer,
+        profileImageUrl: '',
+      ),
+      'strongPass123',
+    );
+    await tester.pumpAndSettle();
+
+    expect(AuthService().isDemoAccount, isFalse);
+    expect(find.byIcon(Icons.swap_horiz_rounded), findsNothing);
+
+    // 3. Real registered cafe owner does NOT see role switcher
+    await AuthService().register(
+      const UserProfile(
+        id: 'real_owner_01',
+        name: 'Mohsen Ali',
+        email: 'mohsen@668cafe.bh',
+        phone: '39000002',
+        role: UserRole.cafeOwner,
+        profileImageUrl: '',
+        managedCafeId: 'cafe_668_real',
+        managedCafeName: '668 Cafe',
+        managedNeighborhood: 'Seef',
+      ),
+      'strongPass123',
+    );
+    await tester.pumpAndSettle();
+
+    expect(AuthService().isDemoAccount, isFalse);
+    expect(find.byIcon(Icons.swap_horiz_rounded), findsNothing);
+  });
 }

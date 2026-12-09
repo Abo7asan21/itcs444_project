@@ -27,6 +27,10 @@ class AuthService extends ChangeNotifier {
   bool get isAuthenticated => _currentUser != null;
   bool get isCustomer => _currentUser?.role == UserRole.customer;
   bool get isOwner => _currentUser?.role == UserRole.cafeOwner;
+  bool get isDemoAccount {
+    final email = _currentUser?.email.trim().toLowerCase() ?? '';
+    return email == 'salem@roastradar.bh' || email == 'owner@roastcraft.bh';
+  }
 
   bool get _useFirebase => Firebase.apps.isNotEmpty;
 

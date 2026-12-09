@@ -129,20 +129,21 @@ class _CustomerMainShellState extends State<CustomerMainShell> {
               );
             },
           ),
-          IconButton(
-            tooltip: 'Switch to Owner Mode (Rubric Demo)',
-            icon: const Icon(Icons.swap_horiz_rounded, color: AppTheme.primaryCaramel),
-            onPressed: () {
-              auth.switchRole();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Switched to Cafe Owner role!'),
-                  backgroundColor: AppTheme.primaryCaramel,
-                  duration: Duration(seconds: 1),
-                ),
-              );
-            },
-          ),
+          if (AuthService().isDemoAccount)
+            IconButton(
+              tooltip: 'Switch to Owner Mode (Rubric Demo)',
+              icon: const Icon(Icons.swap_horiz_rounded, color: AppTheme.primaryCaramel),
+              onPressed: () {
+                auth.switchRole();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Switched to Cafe Owner role!'),
+                    backgroundColor: AppTheme.primaryCaramel,
+                    duration: Duration(seconds: 1),
+                  ),
+                );
+              },
+            ),
           IconButton(
             tooltip: 'Logout',
             icon: const Icon(Icons.logout_rounded, color: AppTheme.textMuted),
