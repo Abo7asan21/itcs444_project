@@ -137,6 +137,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final user = AuthService().currentUser;
 
     return SingleChildScrollView(
@@ -177,7 +178,9 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                       'Personal Information',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.deepEspresso,
+                        color: isDark
+                            ? AppTheme.creamOatMilk
+                            : AppTheme.deepEspresso,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -249,13 +252,17 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                       'Coffee Taster Preferences',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: AppTheme.deepEspresso,
+                        color: isDark
+                            ? AppTheme.creamOatMilk
+                            : AppTheme.deepEspresso,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       'Used to calculate taste match scores with Bahrain roasteries.',
-                      style: theme.textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: isDark ? Colors.white60 : AppTheme.textMuted,
+                      ),
                     ),
                     const SizedBox(height: 14),
 
@@ -274,8 +281,20 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                           label: Text(roast),
                           selected: isSelected,
                           selectedColor: AppTheme.primaryCaramel,
+                          backgroundColor: isDark
+                              ? const Color(0xFF261B14)
+                              : const Color(0xFFF5EFEA),
+                          side: BorderSide(
+                            color: isSelected
+                                ? AppTheme.primaryCaramel
+                                : (isDark ? Colors.white24 : Colors.black12),
+                          ),
                           labelStyle: TextStyle(
-                            color: isSelected ? Colors.white : AppTheme.deepEspresso,
+                            color: isSelected
+                                ? Colors.white
+                                : (isDark
+                                    ? const Color(0xFFF9F6F0)
+                                    : const Color(0xFF2B1704)),
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                           ),
                           onSelected: (selected) {
@@ -420,14 +439,18 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
           ),
           initialData: lifecycleService.getPassesForCustomer(customerName),
           builder: (context, snapshot) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
             final passes = snapshot.data ?? const <CustomerPassSubscription>[];
             final totalRemaining = passes.fold<int>(0, (sum, p) => sum + p.remainingCups);
 
         return Card(
+          color: isDark ? AppTheme.darkMocha : Colors.white,
           elevation: 1.5,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: AppTheme.warmBorder),
+            side: BorderSide(
+              color: isDark ? AppTheme.mochaBorder : AppTheme.warmBorder,
+            ),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
@@ -454,10 +477,12 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'MY COFFEE PASSES & WALLET',
                           style: TextStyle(
-                            color: AppTheme.primaryCaramel,
+                            color: isDark
+                                ? AppTheme.creamOatMilk
+                                : AppTheme.deepEspresso,
                             fontWeight: FontWeight.bold,
                             fontSize: 10,
                             letterSpacing: 0.5,
@@ -466,17 +491,22 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                         const SizedBox(height: 2),
                         Text(
                           '$totalRemaining Cups Available',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
-                            color: AppTheme.deepEspresso,
+                            color: isDark
+                                ? AppTheme.creamOatMilk
+                                : AppTheme.deepEspresso,
                           ),
                         ),
                         Text(
                           passes.isNotEmpty
                               ? '${passes.first.passTitle} • ${passes.first.remainingCups}/${passes.first.totalCups} left'
                               : 'Tap to browse roastery pass bundles',
-                          style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark ? Colors.white60 : AppTheme.textMuted,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -506,15 +536,19 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
           stream: orderService.getOrdersForCustomer(customerName),
           initialData: orderService.getLocalOrdersForCustomer(customerName),
           builder: (context, snapshot) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
             final orders = snapshot.data ?? [];
             final activeCount =
                 orders.where((o) => o.status != 'Completed').length;
 
             return Card(
+              color: isDark ? AppTheme.darkMocha : Colors.white,
               elevation: 1.5,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: AppTheme.warmBorder),
+                side: BorderSide(
+                  color: isDark ? AppTheme.mochaBorder : AppTheme.warmBorder,
+                ),
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
@@ -547,10 +581,12 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'MY ORDERS & LIVE TRACKER',
                               style: TextStyle(
-                                color: AppTheme.primaryCaramel,
+                                color: isDark
+                                    ? AppTheme.creamOatMilk
+                                    : AppTheme.deepEspresso,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 10,
                                 letterSpacing: 0.5,
@@ -561,19 +597,21 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                               orders.isEmpty
                                   ? 'No Active Orders'
                                   : '$activeCount Active • ${orders.length} Total',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,
-                                color: AppTheme.deepEspresso,
+                                color: isDark
+                                    ? AppTheme.creamOatMilk
+                                    : AppTheme.deepEspresso,
                               ),
                             ),
                             Text(
                               orders.isNotEmpty
                                   ? 'Latest: ${orders.first.cafeName} (${orders.first.status})'
                                   : 'Tap to view your order history',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
-                                color: AppTheme.textMuted,
+                                color: isDark ? Colors.white60 : AppTheme.textMuted,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -599,6 +637,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
 
   Widget _buildPhotoGallery(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -611,7 +650,9 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                 'Favorite Specialty Drinks',
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.deepEspresso,
+                  color: isDark
+                      ? AppTheme.creamOatMilk
+                      : AppTheme.deepEspresso,
                 ),
               ),
             ),
@@ -638,9 +679,11 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
               return Container(
                 width: 160,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: isDark ? AppTheme.darkMocha : Colors.white,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.warmBorder),
+                  border: Border.all(
+                    color: isDark ? AppTheme.mochaBorder : AppTheme.warmBorder,
+                  ),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Column(
@@ -682,19 +725,21 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                             drink['title']!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
-                              color: AppTheme.darkRoast,
+                              color: isDark
+                                  ? AppTheme.creamOatMilk
+                                  : AppTheme.darkRoast,
                             ),
                           ),
                           Text(
                             drink['cafe']!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10,
-                              color: AppTheme.textMuted,
+                              color: isDark ? Colors.white60 : AppTheme.textMuted,
                             ),
                           ),
                         ],
@@ -712,6 +757,7 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
 
   Widget _buildReservationsSection(BuildContext context, dynamic user) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final bookingService = BookingService();
 
     return ListenableBuilder(
@@ -734,7 +780,9 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                   'My Table Reservations',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.deepEspresso,
+                    color: isDark
+                        ? AppTheme.creamOatMilk
+                        : AppTheme.deepEspresso,
                   ),
                 ),
                 Text(
@@ -752,18 +800,27 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: isDark ? AppTheme.darkMocha : Colors.white,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.warmBorder),
+                  border: Border.all(
+                    color: isDark ? AppTheme.mochaBorder : AppTheme.warmBorder,
+                  ),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.event_seat_outlined, color: AppTheme.textMuted, size: 24),
-                    SizedBox(width: 12),
+                    Icon(
+                      Icons.event_seat_outlined,
+                      color: isDark ? Colors.white60 : AppTheme.textMuted,
+                      size: 24,
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         'No table reservations yet. Book a table from the Explore tab!',
-                        style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.white60 : AppTheme.textMuted,
+                        ),
                       ),
                     ),
                   ],
@@ -787,13 +844,16 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
     BookingService bookingService,
     TableBooking booking,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final statusColor = booking.status.badgeColor;
 
     return Card(
       elevation: 1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppTheme.warmBorder),
+        side: BorderSide(
+          color: isDark ? AppTheme.mochaBorder : AppTheme.warmBorder,
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -806,7 +866,13 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                 Expanded(
                   child: Text(
                     booking.cafeName,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: isDark
+                          ? AppTheme.creamOatMilk
+                          : AppTheme.deepEspresso,
+                    ),
                   ),
                 ),
                 Container(
@@ -834,14 +900,25 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
                 const SizedBox(width: 4),
                 Text(
                   '${booking.formattedDate} • ${booking.timeSlot}',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.darkRoast),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? AppTheme.creamOatMilk : AppTheme.darkRoast,
+                  ),
                 ),
                 const SizedBox(width: 14),
-                const Icon(Icons.people_outline, size: 14, color: AppTheme.textMuted),
+                Icon(
+                  Icons.people_outline,
+                  size: 14,
+                  color: isDark ? Colors.white60 : AppTheme.textMuted,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   '${booking.guestCount} Guests',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.darkRoast),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? Colors.white60 : AppTheme.darkRoast,
+                  ),
                 ),
               ],
             ),
@@ -849,21 +926,31 @@ class _CustomerProfileScreenState extends State<CustomerProfileScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: AppTheme.primaryCaramel.withValues(alpha: 0.10),
+                color: isDark
+                    ? const Color(0xFF261B14)
+                    : AppTheme.primaryCaramel.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.event_seat_rounded, size: 14, color: AppTheme.primaryCaramel),
+                  Icon(
+                    Icons.event_seat_rounded,
+                    size: 14,
+                    color: isDark
+                        ? AppTheme.amberCaramel
+                        : AppTheme.primaryCaramel,
+                  ),
                   const SizedBox(width: 5),
                   Flexible(
                     child: Text(
                       booking.seatingZone,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppTheme.deepEspresso,
+                        color: isDark
+                            ? AppTheme.amberCaramel
+                            : AppTheme.deepEspresso,
                       ),
                     ),
                   ),
